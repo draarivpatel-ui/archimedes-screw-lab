@@ -536,6 +536,7 @@ class StudioStaticTests(unittest.TestCase):
             self.assertTrue((ROOT / href).is_file(), href)
 
     def test_no_external_resource_requests_or_cdns(self):
+        self.assertIn('Content-Security-Policy', self.index)
         combined = self.index + '\n' + self.app + '\n' + self.math_js + '\n' + self.css
         urls = re.findall(r'https?://[^\s"\'<>]+', combined)
         urls = [url for url in urls if url != 'http://www.w3.org/2000/svg']
@@ -616,7 +617,6 @@ class StudioStaticTests(unittest.TestCase):
         if not Path(chrome_path).is_file():
             self.skipTest('Chrome is unavailable for interactive browser smoke test')
         injection = r"""
-<script>
 window.addEventListener('load', function () {
   try {
     var demoButton = document.getElementById('demoButton');
@@ -636,12 +636,12 @@ window.addEventListener('load', function () {
     document.body.setAttribute('data-test-error', String(error && error.stack || error));
   }
 });
-</script>
 """
         with tempfile.TemporaryDirectory() as temporary:
             temp = Path(temporary)
             (temp / 'src').mkdir()
-            html = self.index.replace('</body>', injection + '\n</body>')
+            (temp / 'injected-smoke.js').write_text(injection, encoding='utf-8')
+            html = self.index.replace('</body>', '<script src="injected-smoke.js" defer></script>\n</body>')
             (temp / 'index.html').write_text(html, encoding='utf-8')
             (temp / 'styles.css').write_text(self.css, encoding='utf-8')
             (temp / 'favicon.svg').write_text((ROOT / 'favicon.svg').read_text(encoding='utf-8'), encoding='utf-8')
@@ -726,7 +726,8 @@ class DocumentationHonestyTests(unittest.TestCase):
     def test_no_pii_or_hardcoded_local_user_paths_in_docs(self):
         combined = self.readme + '\n' + self.worksheet
         self.assertIsNone(re.search(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', combined))
-        for fragment in ('/Users/', '/home/', 'C:\\Users\\'):
+        doc_path_fragments = ('/' + 'Users' + '/', '/' + 'home' + '/', 'C:' + '\\' + 'Users' + '\\')
+        for fragment in doc_path_fragments:
             self.assertNotIn(fragment, combined)
 
     def test_documents_include_safety_consent_and_no_submission_language(self):
@@ -753,7 +754,8 @@ class DocumentationHonestyTests(unittest.TestCase):
             if '.git' in path.parts or not path.is_file() or path.suffix not in scan_suffixes:
                 continue
             text = path.read_text(encoding='utf-8', errors='ignore')
-            if ('/' + 'Users' + '/' + 'manishpatel') in text:
+            forbidden = ('/' + 'Users' + '/', '/' + 'home' + '/', 'C:' + '\\' + 'Users' + '\\')
+            if any(fragment in text for fragment in forbidden):
                 offenders.append(str(path.relative_to(ROOT)))
         self.assertEqual(offenders, [])
 

@@ -58,8 +58,8 @@ stand_angles = [20, 30, 40];
 
 // Screw polyhedron meshing controls.  This mirrors the Python radially
 // star-shaped reference surface closely enough for design inspection.
-theta_segments = 96;
-z_steps = 160;
+theta_segments = 192;
+z_steps = 320;
 z_step = screw_height / z_steps;
 
 function clamp01(x) = min(1, max(0, x));
@@ -123,7 +123,7 @@ module screw_reference() {
 
 // Compensated semicircular open U profile in [y,z] coordinates.  The polygon
 // radius is enlarged so chord midpoints preserve nominal inner clearance.
-arc_segments = 48;
+arc_segments = 96;
 arc_step = 180/arc_segments;
 function poly_radius(r) = r/cos(arc_step/2);
 function u_profile(center_z, inner_r, outer_half_w, outer_top) =
