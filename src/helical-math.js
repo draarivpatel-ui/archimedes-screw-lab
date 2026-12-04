@@ -9,6 +9,10 @@
   const rHubMm = 5.5;
   const flightAxialThicknessMm = 5.0;
   const turns = 2.0;
+  const troughInnerRadiusMm = rOuterMm + 0.60;
+  const beadDiameterMm = 9.6;
+  const beadRadiusMm = beadDiameterMm * 0.5;
+  const beadCenterTrackRadiusMm = troughInnerRadiusMm - beadRadiusMm;
 
   function degToRad(degrees) {
     return degrees * Math.PI / 180;
@@ -28,17 +32,17 @@
     return radToDeg(Math.atan((TAU * rOuter) / pitch));
   }
 
-  function criticalTiltDeg(pitch = pitchMm, rOuter = rOuterMm) {
-    return radToDeg(Math.atan(pitch / (TAU * rOuter)));
+  function criticalTiltDeg(pitch = pitchMm, rBead = beadCenterTrackRadiusMm) {
+    return radToDeg(Math.atan((TAU * rBead) / pitch));
   }
 
-  function trappingMargin(betaDeg, pitch = pitchMm, rOuter = rOuterMm) {
+  function trappingMargin(betaDeg, pitch = pitchMm, rBead = beadCenterTrackRadiusMm) {
     assertBeta(betaDeg);
-    return pitch / (TAU * rOuter) - Math.tan(degToRad(betaDeg));
+    return (TAU * rBead) / pitch - Math.tan(degToRad(betaDeg));
   }
 
-  function positivePocketTrapping(betaDeg, pitch = pitchMm, rOuter = rOuterMm) {
-    return trappingMargin(betaDeg, pitch, rOuter) > 0;
+  function positivePocketTrapping(betaDeg, pitch = pitchMm, rBead = beadCenterTrackRadiusMm) {
+    return trappingMargin(betaDeg, pitch, rBead) > 0;
   }
 
   function verticalLiftPerRevolutionMm(betaDeg, pitch = pitchMm) {
@@ -46,8 +50,8 @@
     return pitch * Math.sin(degToRad(betaDeg));
   }
 
-  function effectiveVerticalLiftPerRevolutionMm(betaDeg, pitch = pitchMm, rOuter = rOuterMm) {
-    return positivePocketTrapping(betaDeg, pitch, rOuter)
+  function effectiveVerticalLiftPerRevolutionMm(betaDeg, pitch = pitchMm, rBead = beadCenterTrackRadiusMm) {
+    return positivePocketTrapping(betaDeg, pitch, rBead)
       ? verticalLiftPerRevolutionMm(betaDeg, pitch)
       : 0;
   }
@@ -70,20 +74,20 @@
 
   function proof(betaDeg) {
     assertBeta(betaDeg);
-    const alpha = alphaFromAxisDeg();
     const critical = criticalTiltDeg();
-    const ratio = pitchMm / (TAU * rOuterMm);
+    const ratio = (TAU * beadCenterTrackRadiusMm) / pitchMm;
     const tangentMargin = ratio - Math.tan(degToRad(betaDeg));
-    const angleMargin = 90 - alpha - betaDeg;
+    const angleMargin = critical - betaDeg;
     const trapped = tangentMargin > 0 && angleMargin > 0;
     return {
       betaDeg,
-      alphaFromAxisDeg: alpha,
-      alphaPlusBetaDeg: alpha + betaDeg,
+      beadCenterTrackRadiusMm,
+      alphaFromAxisAtOuterRadiusDeg: alphaFromAxisDeg(),
       criticalBetaDeg: critical,
+      criticalMinusBetaDeg: angleMargin,
       angleMarginDeg: angleMargin,
       tanBeta: Math.tan(degToRad(betaDeg)),
-      pitchOverOuterCircumference: ratio,
+      beadTrackCircumferenceOverPitch: ratio,
       tangentMargin,
       positivePocketTrapping: trapped,
       geometricLiftMm: verticalLiftPerRevolutionMm(betaDeg),
@@ -102,8 +106,13 @@
     rHubMm,
     flightAxialThicknessMm,
     turns,
+    troughInnerRadiusMm,
+    beadDiameterMm,
+    beadRadiusMm,
+    beadCenterTrackRadiusMm,
     flightLengthMm: pitchMm * turns,
     criticalTiltDegValue: critical,
+    criticalTiltAtFlightTipDegValue: criticalTiltDeg(pitchMm, rOuterMm),
     alphaFromAxisDegValue: alpha,
     alphaFromAxisDeg,
     criticalTiltDeg,

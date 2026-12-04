@@ -195,18 +195,20 @@ def sha256_file(path):
 
 
 class HelicoidMathTests(unittest.TestCase):
-    def test_critical_angle_complement_identity(self):
+    def test_critical_angle_radius_identity(self):
         alpha = hm.helix_angle_from_axis_degrees()
         critical = hm.critical_tilt_degrees()
-        self.assertAlmostEqual(alpha + critical, 90.0, places=10)
-        self.assertAlmostEqual(critical, 29.119656621122974, places=10)
+        self.assertAlmostEqual(critical, 52.935825980681024, places=10)
+        self.assertAlmostEqual(hm.critical_tilt_degrees(r_bead_mm=hm.R_OUTER_MM), 60.880343378877036, places=10)
+        self.assertAlmostEqual(alpha, 60.880343378877036, places=10)
         self.assertEqual(hm.critical_stall_angle_degrees(), critical)
 
     def test_tangent_critical_identity(self):
         critical = hm.critical_tilt_degrees()
-        ratio = hm.PITCH_MM / (TAU * hm.R_OUTER_MM)
+        ratio = (TAU * hm.BEAD_CENTER_TRACK_RADIUS_MM) / hm.PITCH_MM
         self.assertAlmostEqual(math.tan(math.radians(critical)), ratio, places=12)
-        self.assertAlmostEqual(ratio, 0.5570423008216338, places=12)
+        self.assertAlmostEqual(ratio, 1.3239569040128416, places=12)
+        self.assertAlmostEqual(hm.BEAD_CENTER_TRACK_RADIUS_MM, 11.8, places=12)
 
     def test_positive_trapping_is_strictly_below_critical(self):
         critical = hm.critical_tilt_degrees()
@@ -214,12 +216,22 @@ class HelicoidMathTests(unittest.TestCase):
         self.assertFalse(hm.positive_pocket_trapping(critical))
         self.assertFalse(hm.positive_pocket_trapping(critical + 1.0e-7))
 
-    def test_indexed_angles_demonstrate_regimes(self):
+    def test_indexed_angles_demonstrate_transport_then_stall(self):
         self.assertTrue(hm.positive_pocket_trapping(20.0))
-        self.assertFalse(hm.positive_pocket_trapping(30.0))
-        self.assertFalse(hm.positive_pocket_trapping(40.0))
-        self.assertLess(20.0, hm.critical_tilt_degrees())
-        self.assertGreater(30.0, hm.critical_tilt_degrees())
+        self.assertTrue(hm.positive_pocket_trapping(45.0))
+        self.assertFalse(hm.positive_pocket_trapping(60.0))
+        self.assertLess(45.0, hm.critical_tilt_degrees())
+        self.assertGreater(60.0, hm.critical_tilt_degrees())
+
+    def test_bead_transport_and_stall_tilt_angles(self):
+        for beta in (20.0, 30.0, 40.0, 45.0, 50.0, 52.0):
+            with self.subTest(transport_beta=beta):
+                self.assertTrue(hm.positive_pocket_trapping(beta))
+                self.assertGreater(hm.effective_vertical_lift_per_revolution_mm(beta), 0.0)
+        for beta in (53.0, 60.0, 75.0):
+            with self.subTest(stall_beta=beta):
+                self.assertFalse(hm.positive_pocket_trapping(beta))
+                self.assertEqual(hm.effective_vertical_lift_per_revolution_mm(beta), 0.0)
 
     def test_vertical_lift_per_revolution_formula(self):
         self.assertAlmostEqual(hm.vertical_lift_per_revolution_mm(0.0), 0.0, places=12)
@@ -230,9 +242,10 @@ class HelicoidMathTests(unittest.TestCase):
         critical = hm.critical_tilt_degrees()
         below = hm.effective_vertical_lift_per_revolution_mm(critical - 1.0e-6)
         self.assertGreater(below, 0.0)
+        self.assertGreater(hm.effective_vertical_lift_per_revolution_mm(30.0), 0.0)
+        self.assertGreater(hm.effective_vertical_lift_per_revolution_mm(40.0), 0.0)
         self.assertEqual(hm.effective_vertical_lift_per_revolution_mm(critical), 0.0)
-        self.assertEqual(hm.effective_vertical_lift_per_revolution_mm(30.0), 0.0)
-        self.assertEqual(hm.effective_vertical_lift_per_revolution_mm(40.0), 0.0)
+        self.assertEqual(hm.effective_vertical_lift_per_revolution_mm(60.0), 0.0)
 
     def test_exact_pocket_volume_per_turn(self):
         expected = 0.5 * math.pi * (16.0 ** 2 - 5.5 ** 2) * (56.0 - 5.0)
@@ -242,20 +255,21 @@ class HelicoidMathTests(unittest.TestCase):
 
     def test_lifted_volume_zero_at_and_above_stall(self):
         self.assertGreater(hm.lifted_volume_per_revolution_mm3(20.0), 0.0)
-        self.assertEqual(hm.lifted_volume_per_revolution_mm3(30.0), 0.0)
-        self.assertEqual(hm.lifted_volume_per_revolution_mm3(40.0), 0.0)
+        self.assertGreater(hm.lifted_volume_per_revolution_mm3(45.0), 0.0)
+        self.assertEqual(hm.lifted_volume_per_revolution_mm3(60.0), 0.0)
 
     def test_proof_object_exposes_both_equivalent_conditions(self):
         proof = hm.lifting_condition_proof(20.0)
-        self.assertEqual(proof['strict_condition_angle'], 'alpha + beta < 90 deg')
-        self.assertEqual(proof['strict_condition_tangent'], 'tan(beta) < pitch/(2*pi*r_outer)')
+        self.assertEqual(proof['strict_condition_angle'], 'beta < atan(2*pi*r_bead/pitch)')
+        self.assertEqual(proof['strict_condition_tangent'], 'tan(beta) < 2*pi*r_bead/pitch')
         self.assertGreater(proof['angle_margin_deg'], 0.0)
         self.assertGreater(proof['tangent_margin'], 0.0)
         self.assertTrue(proof['positive_pocket_trapping'])
+        self.assertAlmostEqual(proof['bead_center_track_radius_mm'], 11.8, places=12)
 
     def test_angle_and_tangent_conditions_are_sign_equivalent(self):
         critical = hm.critical_tilt_degrees()
-        samples = [0.0, 5.0, 20.0, critical - 0.01, critical, critical + 0.01, 30.0, 40.0, 60.0, 89.0]
+        samples = [0.0, 5.0, 20.0, critical - 0.01, critical, critical + 0.01, 45.0, 60.0, 89.0]
         for beta in samples:
             with self.subTest(beta=beta):
                 proof = hm.lifting_condition_proof(beta)
@@ -334,7 +348,7 @@ class BinarySTLTests(unittest.TestCase):
     def test_expected_shell_topology_counts(self):
         self.assertEqual(len(mesh_shell_indices(self.meshes['archimedes_screw_auger.stl'])), 1)
         self.assertEqual(len(mesh_shell_indices(self.meshes['archimedes_inspection_trough.stl'])), 3)
-        self.assertEqual(len(mesh_shell_indices(self.meshes['archimedes_tilt_stand.stl'])), 3)
+        self.assertEqual(len(mesh_shell_indices(self.meshes['archimedes_tilt_stand.stl'])), 6)
 
     def test_manifest_artifact_metrics_match_files(self):
         rows = {row['filename']: row for row in self.manifest['artifacts']}
@@ -352,7 +366,7 @@ class BinarySTLTests(unittest.TestCase):
         expected = {
             'archimedes_screw_auger.stl': 'a0dc0e6bdd043f747937e6fd7e94341e63dd3bca1ff4f001efb0f27828179529',
             'archimedes_inspection_trough.stl': '47acc668e00267eb7e83400a5493600ee52c5ea517e231411e06731795f76e93',
-            'archimedes_tilt_stand.stl': '88eb5ff2201f84f9530b290d1bf252f641cf4232595a9466c51f5eac16c7db5c',
+            'archimedes_tilt_stand.stl': 'd2a2bd4600758c56037167fb2689eea91eb8dfc305fd385f7c3a887d38deb845',
         }
         for name, digest in expected.items():
             with self.subTest(name=name):
@@ -396,9 +410,12 @@ class GeometryClearanceTests(unittest.TestCase):
         self.assertGreaterEqual(audit['trough_wall_mm'], 2.4)
         self.assertGreaterEqual(audit['stand_base_thickness_mm'], 2.4)
         self.assertGreaterEqual(audit['stand_groove_side_wall_mm'], 2.4)
-        self.assertGreaterEqual(audit['stand_indexed_notch_ligament_mm'], 2.4)
+        self.assertGreaterEqual(audit['stand_minimum_notch_side_wall_mm'], 2.4)
         self.assertGreaterEqual(audit['knob_underside_minimum_angle_to_horizontal_deg'], 45.0)
-        self.assertAlmostEqual(audit['stand_indexed_notch_ligament_mm'], 2.482069342185196, places=9)
+        self.assertAlmostEqual(audit['stand_minimum_notch_side_wall_mm'], 2.6, places=9)
+        for row in audit['stand_notch_wall_rows']:
+            self.assertGreaterEqual(row['side_wall_at_floor_mm'], 2.4, row['label'])
+            self.assertGreaterEqual(row['side_wall_at_top_mm'], 2.4, row['label'])
 
     def test_screw_flight_reaches_nominal_outer_radius(self):
         maximum = 0.0
@@ -501,12 +518,40 @@ class GeometryClearanceTests(unittest.TestCase):
 
     def test_indexed_notch_positions_match_tilt_equations(self):
         positions = {row['angle_deg']: row for row in gen.indexed_notch_positions()}
-        for angle in (20.0, 30.0, 40.0):
+        for angle in (20.0, 45.0, 60.0):
             expected_x = gen.STAND_LOW_NOTCH_X_MM + gen.STAND_BEARING_SPAN_MM * math.cos(math.radians(angle))
             expected_z = gen.STAND_LOW_NOTCH_Z_MM + gen.STAND_BEARING_SPAN_MM * math.sin(math.radians(angle))
             self.assertAlmostEqual(positions[angle]['x_mm'], expected_x, places=10)
             self.assertAlmostEqual(positions[angle]['z_mm'], expected_z, places=10)
-        self.assertEqual(set(gen.STAND_INDEXED_ANGLES_DEG), {20.0, 30.0, 40.0})
+        self.assertEqual(set(gen.STAND_INDEXED_ANGLES_DEG), {20.0, 45.0, 60.0})
+
+    def test_indexed_notch_wall_thickness_from_stl_vertices(self):
+        mesh = self.meshes['archimedes_tilt_stand.stl'] if hasattr(self, 'meshes') else read_binary_stl(CAD / 'archimedes_tilt_stand.stl')
+        positions = {row['angle_deg']: row for row in gen.indexed_notch_positions()}
+        for angle in gen.STAND_INDEXED_ANGLES_DEG:
+            with self.subTest(angle=angle):
+                center = positions[angle]['x_mm']
+                z_top = positions[angle]['z_mm'] + gen.STAND_GROOVE_DEPTH_MM
+                xs = sorted({
+                    vertex[0]
+                    for triangle in mesh['triangles']
+                    for vertex in triangle['vertices']
+                    if abs(vertex[2] - z_top) < 2.0e-5 and abs(vertex[0] - center) < gen.STAND_HIGH_POST_WIDTH_MM
+                })
+                self.assertTrue(xs, 'no notch-top vertices found')
+                groove = gen.stand_groove_width_for_angle(angle)
+                expected = {
+                    'left_outer': center - gen.STAND_HIGH_POST_WIDTH_MM * 0.5,
+                    'left_inner': center - groove * 0.5,
+                    'right_inner': center + groove * 0.5,
+                    'right_outer': center + gen.STAND_HIGH_POST_WIDTH_MM * 0.5,
+                }
+                actual = {}
+                for label, want in expected.items():
+                    actual[label] = min(xs, key=lambda value: abs(value - want))
+                    self.assertLess(abs(actual[label] - want), 2.0e-5, label)
+                self.assertGreaterEqual(actual['left_inner'] - actual['left_outer'], 2.4)
+                self.assertGreaterEqual(actual['right_outer'] - actual['right_inner'], 2.4)
 
     def test_open_journal_design_is_assemblable(self):
         self.assertGreater(2.0 * gen.BEARING_SADDLE_RADIUS_MM, 2.0 * gen.SHAFT_RADIUS_MM)
@@ -560,8 +605,8 @@ class StudioStaticTests(unittest.TestCase):
             'Export SVG',
             'betaSlider',
             '20° notch',
-            '30° notch',
-            '40° notch',
+            '45° notch',
+            '60° notch',
         ):
             self.assertIn(needle, self.index + '\n' + self.app)
         for needle in ('elapsed >= 30', 'image/svg+xml', 'archimedes-screw-lab-beta-', 'TRAPPED POCKETS', 'SPILLING PAST'):
@@ -575,7 +620,7 @@ class StudioStaticTests(unittest.TestCase):
             r'flightAxialThicknessMm\s*=\s*5\.0',
         ):
             self.assertRegex(self.math_js, pattern)
-        self.assertIn('Math.atan(pitch / (TAU * rOuter))', self.math_js)
+        self.assertIn('Math.atan((TAU * rBead) / pitch)', self.math_js)
         self.assertIn('pitch * Math.sin', self.math_js)
 
     def test_javascript_syntax_with_javascriptcore_when_available(self):
@@ -614,7 +659,7 @@ class StudioStaticTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         dom = result.stdout.decode('utf-8', 'replace')
         errors = result.stderr.decode('utf-8', 'replace')
-        self.assertIn('29.12°', dom)
+        self.assertIn('52.94°', dom)
         self.assertIn('TRAPPED POCKETS', dom)
         self.assertNotIn('Uncaught', errors)
 
@@ -684,8 +729,8 @@ window.addEventListener('load', function () {
         self.assertIn('module screw_reference()', self.scad)
         self.assertIn('module trough_reference()', self.scad)
         self.assertIn('module stand_reference()', self.scad)
-        self.assertIn('beta_crit_deg = atan(pitch / (2 * PI * r_outer))', self.scad)
-        self.assertIn('stand_angles = [20, 30, 40]', self.scad)
+        self.assertIn('beta_crit_deg = atan(2 * PI * r_bead / pitch)', self.scad)
+        self.assertIn('stand_angles = [20, 45, 60]', self.scad)
         self.assertNotRegex(self.scad, r'(?m)^\s*(use|include)\s*<')
         self.assertNotIn('http://', self.scad)
         self.assertNotIn('https://', self.scad)
@@ -744,14 +789,32 @@ class DocumentationHonestyTests(unittest.TestCase):
 
     def test_readme_documents_exact_math_and_verification_scope(self):
         for needle in (
-            'atan(pitch/(2*pi*r_outer))',
-            'alpha + beta < 90',
+            'atan(2*pi*r_bead/pitch)',
+            'beta < atan(2*pi*r_bead/pitch)',
             'pitch*sin(beta)',
             '360',
             'watertight',
             'python3 -m unittest discover -s tests -v',
         ):
             self.assertIn(needle, self.readme)
+
+    def test_no_inverted_critical_angle_formula_remains(self):
+        combined = '\n'.join([
+            self.readme,
+            self.worksheet,
+            (ROOT / 'index.html').read_text(encoding='utf-8'),
+            (ROOT / 'src' / 'app.js').read_text(encoding='utf-8'),
+            (ROOT / 'src' / 'helical-math.js').read_text(encoding='utf-8'),
+            (CAD / 'archimedes_screw_reference.scad').read_text(encoding='utf-8'),
+        ])
+        for forbidden in (
+            'atan(pitch/(2*pi*r_outer))',
+            'alpha + beta < 90',
+            'beta_crit = 90 degrees - alpha',
+            '29.119656621123',
+            '30 or 40 degree notch',
+        ):
+            self.assertNotIn(forbidden, combined)
 
     def test_repository_files_do_not_embed_user_specific_absolute_paths(self):
         scan_suffixes = {'.py', '.js', '.html', '.css', '.md', '.scad', '.json'}

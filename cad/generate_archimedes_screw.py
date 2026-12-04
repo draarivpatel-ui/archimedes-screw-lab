@@ -74,13 +74,17 @@ STAND_BASE_WIDTH_MM = 64.0
 STAND_BASE_THICKNESS_MM = 4.0
 STAND_POST_DEPTH_MM = 50.0
 STAND_POST_WIDTH_MM = 12.4
+STAND_HIGH_POST_WIDTH_MM = 18.0
 STAND_GROOVE_WIDTH_MM = BEARING_THICKNESS_MM + 0.8
 STAND_GROOVE_DEPTH_MM = 5.0
 STAND_POST_BOTTOM_Z_MM = 3.2
 STAND_LOW_NOTCH_X_MM = 16.0
 STAND_LOW_NOTCH_Z_MM = 24.0
 STAND_BEARING_SPAN_MM = TROUGH_LENGTH_MM - BEARING_THICKNESS_MM  # 126 mm
-STAND_INDEXED_ANGLES_DEG = (20.0, 30.0, 40.0)
+STAND_INDEXED_ANGLES_DEG = (20.0, 45.0, 60.0)
+STAND_HIGH_BRACE_BOTTOM_Z_MM = STAND_POST_BOTTOM_Z_MM
+STAND_HIGH_BRACE_TOP_Z_MM = 20.0
+STAND_HIGH_BRACE_PAD_MM = 2.0
 
 # Meshing density.
 SCREW_THETA_SEGMENTS = 192
@@ -97,7 +101,7 @@ PART_SPECS = {
     },
     'stand': {
         'filename': 'archimedes_tilt_stand.stl',
-        'header': 'ArchimedesScrewLab indexed 20 30 40 degree tilt stand mm',
+        'header': 'ArchimedesScrewLab indexed 20 45 60 degree tilt stand mm',
     },
 }
 
@@ -604,9 +608,22 @@ def generate_trough_mesh():
 # ---------------------------------------------------------------------------
 
 
-def notch_post_profile(x_center, notch_floor_z, bottom_z=STAND_POST_BOTTOM_Z_MM):
-    half_width = STAND_POST_WIDTH_MM * 0.5
-    half_groove = STAND_GROOVE_WIDTH_MM * 0.5
+def stand_groove_width_for_angle(angle_deg):
+    """Horizontal groove width needed by a tilted 6 mm bearing plate plus clearance."""
+    return BEARING_THICKNESS_MM / math.cos(math.radians(angle_deg)) + 0.8
+
+
+def notch_post_profile(
+    x_center,
+    notch_floor_z,
+    bottom_z=STAND_POST_BOTTOM_Z_MM,
+    post_width=STAND_POST_WIDTH_MM,
+    groove_width=STAND_GROOVE_WIDTH_MM,
+):
+    half_width = post_width * 0.5
+    half_groove = groove_width * 0.5
+    if post_width - groove_width < 2.0 * hm.MIN_STRUCTURAL_WALL_MM:
+        raise ValueError('notch post side walls would be thinner than the structural minimum')
     z_top = notch_floor_z + STAND_GROOVE_DEPTH_MM
     x0 = x_center - half_width
     x1 = x_center + half_width
@@ -624,46 +641,40 @@ def notch_post_profile(x_center, notch_floor_z, bottom_z=STAND_POST_BOTTOM_Z_MM)
     ]
 
 
-def high_tower_profile():
-    """Single continuous xz profile containing all three indexed high notches.
+def stand_notch_wall_audit():
+    """Return per-notch vertical side-wall thicknesses for the rectangular posts."""
+    rows = []
+    for row in indexed_notch_positions():
+        angle = row['angle_deg']
+        is_low_reference = angle == 0.0
+        post_width = STAND_POST_WIDTH_MM if is_low_reference else STAND_HIGH_POST_WIDTH_MM
+        groove_width = stand_groove_width_for_angle(angle)
+        side_wall = (post_width - groove_width) * 0.5
+        rows.append({
+            'angle_deg': angle,
+            'label': row['label'],
+            'post_width_mm': post_width,
+            'groove_width_mm': groove_width,
+            'left_wall_mm': side_wall,
+            'right_wall_mm': side_wall,
+            'side_wall_at_floor_mm': side_wall,
+            'side_wall_at_top_mm': side_wall,
+            'minimum_side_wall_mm': side_wall,
+        })
+    return rows
 
-    Separate overlapping posts would fill one another's grooves in a slicer
-    union.  Keeping the staircase as one profile preserves every notch and the
-    ligament between adjacent notches.  Centers are monotonic: the 40 degree
-    notch is left/high, 30 is middle, and 20 is right/low.
-    """
-    positions = [row for row in indexed_notch_positions() if row['angle_deg'] in STAND_INDEXED_ANGLES_DEG]
-    by_angle = {row['angle_deg']: row for row in positions}
-    c20 = by_angle[20.0]
-    c30 = by_angle[30.0]
-    c40 = by_angle[40.0]
-    half_groove = STAND_GROOVE_WIDTH_MM * 0.5
-    side_margin = 6.2
-    x0 = c40['x_mm'] - side_margin
-    x1 = c20['x_mm'] + side_margin
-    z20_top = c20['z_mm'] + STAND_GROOVE_DEPTH_MM
-    z30_top = c30['z_mm'] + STAND_GROOVE_DEPTH_MM
-    z40_top = c40['z_mm'] + STAND_GROOVE_DEPTH_MM
-    bottom = STAND_POST_BOTTOM_Z_MM
 
-    return [
-        (x0, bottom),
-        (x1, bottom),
-        (x1, z20_top),
-        (c20['x_mm'] + half_groove, z20_top),
-        (c20['x_mm'] + half_groove, c20['z_mm']),
-        (c20['x_mm'] - half_groove, c20['z_mm']),
-        (c20['x_mm'] - half_groove, z20_top),
-        (c30['x_mm'] + half_groove, z30_top),
-        (c30['x_mm'] + half_groove, c30['z_mm']),
-        (c30['x_mm'] - half_groove, c30['z_mm']),
-        (c30['x_mm'] - half_groove, z30_top),
-        (c40['x_mm'] + half_groove, z40_top),
-        (c40['x_mm'] + half_groove, c40['z_mm']),
-        (c40['x_mm'] - half_groove, c40['z_mm']),
-        (c40['x_mm'] - half_groove, z40_top),
-        (x0, z40_top),
-    ]
+def high_notch_positions():
+    return [row for row in indexed_notch_positions() if row['angle_deg'] in STAND_INDEXED_ANGLES_DEG]
+
+
+def high_brace_x_bounds():
+    half_width = STAND_HIGH_POST_WIDTH_MM * 0.5
+    centers = [row['x_mm'] for row in high_notch_positions()]
+    return (
+        min(centers) - half_width - STAND_HIGH_BRACE_PAD_MM,
+        max(centers) + half_width + STAND_HIGH_BRACE_PAD_MM,
+    )
 
 
 def indexed_notch_positions():
@@ -706,7 +717,43 @@ def generate_stand_mesh():
         y1,
         low_position['label'],
     ))
-    meshes.append(extrude_xz_profile(high_tower_profile(), y0, y1, 'continuous indexed high-notch tower'))
+
+    high_positions = high_notch_positions()
+    brace_x0, brace_x1 = high_brace_x_bounds()
+    if brace_x0 < 0.0 or brace_x1 > STAND_BASE_LENGTH_MM:
+        raise AssertionError('indexed high-post brace does not fit on the stand base')
+    lowest_high_notch = min(row['z_mm'] for row in high_positions)
+    if STAND_HIGH_BRACE_TOP_Z_MM >= lowest_high_notch:
+        raise AssertionError('indexed high-post brace intrudes into a notch volume')
+    meshes.append(box_mesh(
+        brace_x0,
+        brace_x1,
+        y0,
+        y1,
+        STAND_HIGH_BRACE_BOTTOM_Z_MM,
+        STAND_HIGH_BRACE_TOP_Z_MM,
+        'low brace joining indexed high-notch posts',
+    ))
+
+    sorted_high = sorted(high_positions, key=lambda row: row['x_mm'])
+    for left, right in zip(sorted_high, sorted_high[1:]):
+        clear_gap = right['x_mm'] - left['x_mm'] - STAND_HIGH_POST_WIDTH_MM
+        if clear_gap <= 0.0:
+            raise AssertionError('indexed high-notch posts overlap one another')
+
+    for row in high_positions:
+        angle = row['angle_deg']
+        meshes.append(extrude_xz_profile(
+            notch_post_profile(
+                row['x_mm'],
+                row['z_mm'],
+                post_width=STAND_HIGH_POST_WIDTH_MM,
+                groove_width=stand_groove_width_for_angle(angle),
+            ),
+            y0,
+            y1,
+            row['label'],
+        ))
     combined = []
     for mesh in meshes:
         combined.extend(mesh)
@@ -815,14 +862,8 @@ def structural_audit():
     knob_radial_rise = (KNOB_BASE_RADIUS_MM + KNOB_SCALLOP_AMPLITUDE_MM) - SHAFT_RADIUS_MM
     knob_cone_angle = math.degrees(math.atan((KNOB_FULL_START_MM - KNOB_BLEND_START_MM) / knob_radial_rise))
     stand_groove_side_wall = (STAND_POST_WIDTH_MM - STAND_GROOVE_WIDTH_MM) * 0.5
-    notch_positions = sorted(
-        (row for row in indexed_notch_positions() if row['angle_deg'] in STAND_INDEXED_ANGLES_DEG),
-        key=lambda row: row['x_mm'],
-    )
-    notch_ligament = min(
-        abs(notch_positions[index + 1]['x_mm'] - notch_positions[index]['x_mm']) - STAND_GROOVE_WIDTH_MM
-        for index in range(len(notch_positions) - 1)
-    )
+    notch_wall_rows = stand_notch_wall_audit()
+    minimum_notch_wall = min(row['minimum_side_wall_mm'] for row in notch_wall_rows)
     results = {
         'minimum_required_wall_mm': hm.MIN_STRUCTURAL_WALL_MM,
         'helical_flight_nominal_normal_thickness_mm': helicoid_normal_thickness,
@@ -830,7 +871,8 @@ def structural_audit():
         'bearing_bottom_wall_mm': TROUGH_CENTER_Z_MM - BEARING_SADDLE_RADIUS_MM,
         'stand_base_thickness_mm': STAND_BASE_THICKNESS_MM,
         'stand_groove_side_wall_mm': stand_groove_side_wall,
-        'stand_indexed_notch_ligament_mm': notch_ligament,
+        'stand_minimum_notch_side_wall_mm': minimum_notch_wall,
+        'stand_notch_wall_rows': notch_wall_rows,
         'knob_underside_minimum_angle_to_horizontal_deg': knob_cone_angle,
     }
     results['passes'] = (
@@ -839,7 +881,7 @@ def structural_audit():
         and results['bearing_bottom_wall_mm'] >= hm.MIN_STRUCTURAL_WALL_MM
         and STAND_BASE_THICKNESS_MM >= hm.MIN_STRUCTURAL_WALL_MM
         and stand_groove_side_wall >= hm.MIN_STRUCTURAL_WALL_MM
-        and notch_ligament >= hm.MIN_STRUCTURAL_WALL_MM
+        and minimum_notch_wall >= hm.MIN_STRUCTURAL_WALL_MM
         and knob_cone_angle >= 45.0
     )
     if not results['passes']:
@@ -857,8 +899,8 @@ def write_manifest(metrics, clearance, structural, positions, trough_info):
         'canonical_math': summary,
         'exact_model_expressions': {
             'alpha_from_axis': 'atan(2*pi*r_outer/pitch)',
-            'critical_beta': 'atan(pitch/(2*pi*r_outer)) = 90 deg - alpha',
-            'positive_trapping': 'alpha + beta < 90 deg  <=>  tan(beta) < pitch/(2*pi*r_outer)',
+            'critical_beta': 'atan(2*pi*r_bead/pitch)',
+            'positive_trapping': 'beta < atan(2*pi*r_bead/pitch)  <=>  tan(beta) < 2*pi*r_bead/pitch',
             'geometric_vertical_lift_per_revolution': 'pitch*sin(beta)',
             'half_trough_pocket_volume_per_turn': '0.5*pi*(r_outer^2-r_hub^2)*(pitch-t_eq)',
         },

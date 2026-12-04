@@ -16,39 +16,39 @@ y = r_outer sin(theta)
 z = pitch theta / (2 pi)
 ```
 
-The tangent has axial component `pitch/(2 pi)` and circumferential component `r_outer`. In this project `alpha` is the tangent angle measured **from the screw axis**, so:
+The tangent has axial component `pitch/(2 pi)` and circumferential component `r_outer`. In this project `alpha` is the outer-ridge tangent angle measured **from the screw axis**, so:
 
 ```text
 tan(alpha) = 2*pi*r_outer/pitch
 ```
 
-The critical inclination is the complementary angle:
+The bead does not trace the outer ridge. The studio uses nominal `9.6 mm` diameter beads in a trough of inner radius `16.6 mm`, so each bead centre tracks at approximately `r_bead = 16.6 - 4.8 = 11.8 mm`. At radius `r`, the helix slope relative to the circumferential direction is `pitch/(2*pi*r)`. Ideal pocket closure requires:
 
 ```text
-beta_crit = atan(pitch/(2*pi*r_outer))
-alpha + beta_crit = 90 degrees
+tan(beta) * pitch/(2*pi*r_bead) < 1
 ```
 
-Positive ideal pocket trapping is strict:
+Positive ideal pocket trapping is therefore strict:
 
 ```text
-alpha + beta < 90 degrees
+beta < atan(2*pi*r_bead/pitch)
 ```
 
 equivalently:
 
 ```text
-tan(beta) < pitch/(2*pi*r_outer)
+tan(beta) < 2*pi*r_bead/pitch
 ```
 
-For the canonical dimensions `pitch = 56.0 mm` and `r_outer = 16.0 mm`:
+For the canonical dimensions `pitch = 56.0 mm`, `r_outer = 16.0 mm`, and `r_bead = 11.8 mm`:
 
 ```text
 alpha = 60.880343378877 degrees
-beta_crit = 29.119656621123 degrees
+beta_crit(nominal bead) = 52.935825980681 degrees
+beta_crit(flight-tip radius) = 60.880343378877 degrees
 ```
 
-Thus the indexed 20 degree stand notch is inside the trapped regime, while 30 degrees is just beyond stall and 40 degrees is far beyond stall.
+Thus the indexed 20 and 45 degree stand notches are inside the nominal-bead transport regime, while the 60 degree notch is beyond stall for that bead.
 
 A perfectly constrained point would gain this geometric elevation per revolution:
 
@@ -72,7 +72,7 @@ All dimensions are millimetres. Canonical STLs are deterministic binary STL file
 
 - `cad/archimedes_screw_auger.stl` — one continuous closed shell containing the helical auger, hub shaft, and scalloped coaxial thumb-crank knob. Print orientation is shaft vertical with `z = 0` on the bed.
 - `cad/archimedes_inspection_trough.stl` — open half-round inspection channel with front and rear open journal-bearing saddles. The open saddles let the larger-diameter screw be lowered vertically into place; they are not closed press-fit rings.
-- `cad/archimedes_tilt_stand.stl` — base, low reference post, and continuous indexed notch tower for 20, 30, and 40 degree inclination experiments.
+- `cad/archimedes_tilt_stand.stl` — base, low reference post, three braced independent high-notch posts for 20, 45, and 60 degree inclination experiments.
 - `cad/dimensions.json` — generated dimensions, exact-model constants, mesh metrics, shell counts, bounding boxes, SHA-256 hashes, structural audit, and 360-pose clearance audit.
 - `cad/archimedes_screw_reference.scad` — parametric OpenSCAD reference model. The Python-generated STLs are the canonical artifacts.
 
@@ -90,8 +90,9 @@ Canonical clearance and structure constraints:
 - minimum structural wall requirement: `2.40 mm`
 - trough wall: `3.20 mm`
 - nominal helical-flight normal thickness at hub: about `2.626 mm`
-- stand groove width: `6.8 mm` for `6.0 mm` bearing plates, `0.4 mm` per side
-- minimum ligament between adjacent indexed stand notches: about `2.48 mm`
+- low-reference stand groove width: `6.8 mm` for `6.0 mm` bearing plates, `0.4 mm` per side before tilt
+- indexed high-notch grooves widen with tilt so the projected plate thickness retains the same nominal clearance
+- minimum indexed notch side wall: `2.60 mm` at both the floor and top of the 60 degree notch
 - thumb-crank underside cone angle: about `49.4 degrees` from horizontal, meeting a 45 degree overhang-aware design target
 
 The deterministic rigid-body audit checks 360 one-degree screw rotation poses. It verifies the radial screw/trough envelope, shaft/journal envelope, and axial flight-to-bearing clearances. Canonical result: 360 poses checked, zero collisions, minimum clearance `0.50 mm`. This is a nominal CAD clearance audit, not a measurement of printed plastic, printer accuracy, backlash, friction, wear, or bead dynamics.
@@ -138,9 +139,9 @@ On systems without the `open` command, open `index.html` directly in a browser. 
 
 - beads rise in trapped helical pockets below the critical angle;
 - beads stall or spill at and beyond the critical angle;
-- exact live readouts for `alpha + beta`, tangent margin, geometric lift, effective lift, and pocket volume;
+- exact live readouts for critical-angle margin, tangent margin, geometric lift, effective lift, and pocket volume;
 - lift volume and `pitch*sin(beta)` plotted versus inclination `beta`;
-- indexed 20/30/40 degree preset controls matching the tilt stand;
+- indexed 20/45/60 degree preset controls matching the tilt stand;
 - one-click 30-second judge demo with cancel and replay;
 - deterministic local SVG export;
 - no CDN, font download, image download, analytics, beacon, account, server, or external dependency.
@@ -149,7 +150,7 @@ On systems without the `open` command, open `index.html` directly in a browser. 
 
 The test suite independently checks:
 
-- complementary-angle and tangent critical-angle identities;
+- radius-dependent critical-angle and tangent identities;
 - strict positive trapping below stall and zero effective lift at/above stall;
 - `pitch*sin(beta)` vertical lift per revolution;
 - exact ideal pocket control volume per turn;

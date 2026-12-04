@@ -30,7 +30,7 @@
       <aside class="certificate" aria-label="design certificate">
         <span>canonical critical tilt</span>
         <strong id="criticalBadge">—</strong>
-        <small>20° trapped · 30°/40° spilling in the canonical design</small>
+        <small>20°/45° trapped · 60° spilling for the nominal bead</small>
       </aside>
     </div>
   </header>
@@ -67,8 +67,8 @@
         </label>
         <div class="preset-row" aria-label="indexed stand presets">
           <button type="button" class="preset active" data-beta="20">20° notch</button>
-          <button type="button" class="preset" data-beta="30">30° notch</button>
-          <button type="button" class="preset" data-beta="40">40° notch</button>
+          <button type="button" class="preset" data-beta="45">45° notch</button>
+          <button type="button" class="preset" data-beta="60">60° notch</button>
         </div>
         <label class="slider-block compact" for="speedSlider">
           <span>crank speed <output id="speedOutput" for="speedSlider">0.24 rev/s</output></span>
@@ -104,12 +104,12 @@
 
     <section class="math-grid" aria-label="exact mathematics">
       <article class="math-card">
-        <h3>Angle complement</h3>
-        <p><code>tan(α) = 2πr/pitch</code> because α is measured from the screw axis. Therefore <code>βcrit = 90° − α</code>.</p>
+        <h3>Helix angle scale</h3>
+        <p><code>tan(α) = 2πr/pitch</code> because α is measured from the screw axis. The same radius-dependent ratio sets the critical tilt.</p>
       </article>
       <article class="math-card">
         <h3>Trapping inequality</h3>
-        <p><code>tan(β) &lt; pitch/(2πr)</code>. At equality the ideal pocket is marginal; above it the bead spills downhill.</p>
+        <p><code>tan(β) &lt; 2πr<sub>bead</sub>/pitch</code>. At equality the ideal pocket is marginal; above it the bead spills downhill.</p>
       </article>
       <article class="math-card">
         <h3>Lift per revolution</h3>

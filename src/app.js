@@ -343,8 +343,7 @@
   }
 
   function drawOverlay(ctx, layout, trapped, margin) {
-    const alpha = M.alphaFromAxisDegValue;
-    drawText(ctx, 'α + β = ' + fmt(alpha + state.beta, 2) + '°  /  90°', 32, 36, 'rgba(226,232,240,0.9)', 18, 'left', 900);
+    drawText(ctx, 'βcrit − β = ' + fmt(CRITICAL - state.beta, 2) + '°', 32, 36, 'rgba(226,232,240,0.9)', 18, 'left', 900);
     drawText(ctx, 'tan(β) margin = ' + fmt(margin, 4), 32, 62, margin > 0 ? 'rgba(110,231,183,0.9)' : 'rgba(251,113,133,0.9)', 14, 'left', 800);
 
     const directionA = axisPoint(layout, 42, -24);
@@ -491,7 +490,7 @@
     ctx.font = '800 13px ui-sans-serif, system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('βcrit ' + fmt(CRITICAL, 2) + '°', vxCritical + 8, layout.top + 16);
-    [20, 30, 40].forEach(function (beta) {
+    [20, 45, 60].forEach(function (beta) {
       const x = plotX(layout, beta);
       ctx.fillStyle = beta < CRITICAL ? 'rgba(110,231,183,0.95)' : 'rgba(251,113,133,0.95)';
       ctx.beginPath();
@@ -540,7 +539,7 @@
     els.spilledReadout.textContent = String(state.spilled);
     els.betaOutput.textContent = fmt(state.beta, 1) + '°';
     els.speedOutput.textContent = fmt(state.speed, 2) + ' rev/s';
-    els.criticalReadout.title = 'atan(pitch/(2*pi*r_outer))';
+    els.criticalReadout.title = 'atan(2*pi*r_bead/pitch)';
     els.trapBanner.classList.remove('trapped', 'spilling', 'stalled');
     if (trapped) {
       els.trapBanner.classList.add('trapped');
@@ -660,7 +659,7 @@
     els.demoProgress.style.width = '0%';
     els.demoButton.textContent = 'Demo running…';
     setDemoControls(true);
-    els.demoStatus.textContent = 'Judge Demo running: phase 1/3, 20° trapped-pocket lift.';
+    els.demoStatus.textContent = 'Judge Demo running: phase 1/3, 20° trapped-pocket bead transport.';
   }
 
   function finishDemo() {
@@ -669,7 +668,7 @@
     setDemoControls(false);
     els.demoProgress.style.width = '100%';
     els.demoButton.textContent = 'Replay 30 s Judge Demo';
-    els.demoStatus.textContent = 'Judge Demo complete: trapping at 20°, spill onset by 30°, and rapid spill at 40° were shown. Replay is available.';
+    els.demoStatus.textContent = 'Judge Demo complete: bead transport at 20° and 45°, then spill past the ' + fmt(CRITICAL, 2) + '° nominal-bead critical tilt at 60° were shown. Replay is available.';
   }
 
   function cancelDemo(message) {
@@ -690,14 +689,14 @@
     state.demo.elapsed += dt;
     const elapsed = state.demo.elapsed;
     const phase = elapsed < 10 ? 0 : elapsed < 20 ? 1 : 2;
-    const targetBeta = phase === 0 ? 20 : phase === 1 ? 30 : 40;
+    const targetBeta = phase === 0 ? 20 : phase === 1 ? 45 : 60;
     if (phase !== state.demo.phase) {
       state.demo.phase = phase;
       setBeta(targetBeta, false);
       const messages = [
         'Judge Demo phase 1/3: 20° is below βcrit, so beads remain in trapped helical pockets.',
-        'Judge Demo phase 2/3: 30° is just beyond βcrit = ' + fmt(CRITICAL, 2) + '°, so ideal trapping is lost.',
-        'Judge Demo phase 3/3: 40° is far beyond stall; beads spill downhill while the plot marks zero effective volume.',
+        'Judge Demo phase 2/3: 45° is still below βcrit = ' + fmt(CRITICAL, 2) + '°, so bead transport continues.',
+        'Judge Demo phase 3/3: 60° is beyond nominal-bead stall; beads spill downhill while the plot marks zero effective volume.',
       ];
       els.demoStatus.textContent = messages[phase];
     }
@@ -785,7 +784,7 @@
       + '    ' + beadMarkup + '\n'
       + '  </g>\n'
       + '  <g font-family="system-ui,sans-serif" font-size="18" fill="#cbd5e1">\n'
-      + '    <text x="54" y="642">α + β = ' + fmt(proof.alphaPlusBetaDeg, 2) + '° / 90°</text>\n'
+      + '    <text x="54" y="642">βcrit − β = ' + fmt(proof.criticalMinusBetaDeg, 2) + '°</text>\n'
       + '    <text x="54" y="674">geometric lift/rev = pitch·sin(β) = ' + fmt(proof.geometricLiftMm, 2) + ' mm</text>\n'
       + '    <text x="54" y="706">pocket control volume/turn = ' + fmt(M.pocketVolumePerTurnMm3() / 1000, 2) + ' mL while trapped</text>\n'
       + '    <text x="760" y="706" fill="#94a3b8">CAD-render-only · no physical print claim</text>\n'

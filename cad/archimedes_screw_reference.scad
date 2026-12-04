@@ -24,10 +24,13 @@ knob_scallops = 12;
 
 // Exact critical-angle relations:
 // alpha = atan(2*pi*r_outer/pitch), measured from the screw axis.
-// beta_crit = atan(pitch/(2*pi*r_outer)) = 90 - alpha.
+// The nominal bead centre tracks at trough_inner_radius - 4.8 mm, and
+// beta_crit = atan(2*pi*r_bead/pitch) for that track radius.
+bead_radius = 4.8;
+r_bead = r_outer + 0.60 - bead_radius;
 alpha_deg = atan(2 * PI * r_outer / pitch);
-beta_crit_deg = atan(pitch / (2 * PI * r_outer));
-echo(alpha_from_axis_deg=alpha_deg, critical_beta_deg=beta_crit_deg, sum_deg=alpha_deg+beta_crit_deg);
+beta_crit_deg = atan(2 * PI * r_bead / pitch);
+echo(alpha_from_axis_deg=alpha_deg, critical_beta_deg=beta_crit_deg, bead_track_radius_mm=r_bead);
 
 // Trough dimensions.
 trough_length = 132.0;
@@ -48,13 +51,15 @@ stand_base_width = 64.0;
 stand_base_thickness = 4.0;
 stand_post_depth = 50.0;
 stand_post_width = 12.4;
+stand_high_post_width = 18.0;
 stand_groove_width = bearing_thickness + 0.8;
 stand_groove_depth = 5.0;
 stand_post_bottom = 3.2;
 stand_low_x = 16.0;
 stand_low_z = 24.0;
 stand_span = trough_length - bearing_thickness;
-stand_angles = [20, 30, 40];
+stand_angles = [20, 45, 60];
+function tilted_groove_width(angle) = bearing_thickness/cos(angle) + 0.8;
 
 // Screw polyhedron meshing controls.  This mirrors the Python radially
 // star-shaped reference surface closely enough for design inspection.
@@ -161,14 +166,14 @@ module trough_reference() {
     }
 }
 
-module notch_post(x_center, notch_z) {
+module notch_post(x_center, notch_z, post_width=stand_post_width, groove_width=stand_groove_width) {
     y0 = (stand_base_width-stand_post_depth)/2;
     z_top = notch_z + stand_groove_depth;
     difference() {
-        translate([x_center-stand_post_width/2, y0, stand_post_bottom])
-            cube([stand_post_width, stand_post_depth, z_top-stand_post_bottom]);
-        translate([x_center-stand_groove_width/2, y0-0.5, notch_z])
-            cube([stand_groove_width, stand_post_depth+1.0, stand_groove_depth+1.0]);
+        translate([x_center-post_width/2, y0, stand_post_bottom])
+            cube([post_width, stand_post_depth, z_top-stand_post_bottom]);
+        translate([x_center-groove_width/2, y0-0.5, notch_z])
+            cube([groove_width, stand_post_depth+1.0, stand_groove_depth+1.0]);
     }
 }
 
@@ -183,35 +188,32 @@ module y_extruded_xz_profile(profile, depth, y0) {
             polygon(points=profile, convexity=8);
 }
 
-x20 = stand_low_x + stand_span*cos(20);
-z20 = stand_low_z + stand_span*sin(20);
-x30 = stand_low_x + stand_span*cos(30);
-z30 = stand_low_z + stand_span*sin(30);
-x40 = stand_low_x + stand_span*cos(40);
-z40 = stand_low_z + stand_span*sin(40);
-hg = stand_groove_width/2;
-z20top = z20 + stand_groove_depth;
-z30top = z30 + stand_groove_depth;
-z40top = z40 + stand_groove_depth;
-tower_x0 = x40 - 6.2;
-tower_x1 = x20 + 6.2;
-high_tower_profile = [
-    [tower_x0, stand_post_bottom], [tower_x1, stand_post_bottom], [tower_x1, z20top],
-    [x20+hg,z20top], [x20+hg,z20], [x20-hg,z20], [x20-hg,z20top],
-    [x30+hg,z30top], [x30+hg,z30], [x30-hg,z30], [x30-hg,z30top],
-    [x40+hg,z40top], [x40+hg,z40], [x40-hg,z40], [x40-hg,z40top],
-    [tower_x0,z40top]
-];
+module indexed_high_posts() {
+    for (angle = stand_angles) {
+        notch_post(
+            stand_low_x + stand_span*cos(angle),
+            stand_low_z + stand_span*sin(angle),
+            stand_high_post_width,
+            tilted_groove_width(angle)
+        );
+    }
+}
+
+module high_post_brace() {
+    xs = [for (angle = stand_angles) stand_low_x + stand_span*cos(angle)];
+    x0 = min(xs) - stand_high_post_width/2 - 2.0;
+    x1 = max(xs) + stand_high_post_width/2 + 2.0;
+    y0 = (stand_base_width-stand_post_depth)/2;
+    translate([x0, y0, stand_post_bottom])
+        cube([x1-x0, stand_post_depth, 20.0-stand_post_bottom]);
+}
 
 module stand_reference() {
     union() {
         cube([stand_base_length, stand_base_width, stand_base_thickness]);
         notch_post(stand_low_x, stand_low_z);
-        y_extruded_xz_profile(
-            high_tower_profile,
-            stand_post_depth,
-            (stand_base_width-stand_post_depth)/2
-        );
+        high_post_brace();
+        indexed_high_posts();
     }
 }
 

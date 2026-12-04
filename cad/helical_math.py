@@ -4,21 +4,28 @@ The module is deliberately dependency-free.  Dimensions are millimetres and
 angles are degrees at the public API boundary unless a function name says
 otherwise.
 
-Angle convention
-----------------
-A point on the outer helical ridge is parameterized as
+Angle and trapping convention
+-----------------------------
+A point on a helical ridge at radius r is parameterized as
 
     (x, y, z) = (r cos(theta), r sin(theta), pitch * theta / (2*pi)).
 
 Its tangent has axial component pitch/(2*pi) and circumferential component r.
-We define alpha as the tangent angle measured from the screw axis, so
+We define alpha as the outer-ridge tangent angle measured from the screw axis,
+so
 
-    tan(alpha) = 2*pi*r/pitch.
+    tan(alpha) = 2*pi*r_outer/pitch.
 
-The critical inclination beta_crit is the complement of alpha:
+The bead does not trace the outer ridge.  A nominal 9.6 mm bead resting in the
+16.6 mm radius inspection trough has its centre on a track of radius about
+16.6 - 4.8 = 11.8 mm.  At radius r the helix slope relative to the
+circumferential direction is pitch/(2*pi*r).  Ideal pocket closure requires
 
-    alpha + beta_crit = 90 degrees
-    tan(beta_crit) = pitch/(2*pi*r).
+    tan(beta) * pitch/(2*pi*r) < 1,
+
+so the critical tilt measured from horizontal is
+
+    beta_crit(r) = atan(2*pi*r/pitch).
 
 Positive pocket trapping is the strict condition beta < beta_crit.  At or
 above beta_crit the ideal pocket is no longer closed against downhill spill,
@@ -39,6 +46,9 @@ TURNS = 2.0
 FLIGHT_LENGTH_MM = PITCH_MM * TURNS
 RADIAL_TROUGH_CLEARANCE_MM = 0.60
 TROUGH_INNER_RADIUS_MM = R_OUTER_MM + RADIAL_TROUGH_CLEARANCE_MM
+BEAD_DIAMETER_MM = 9.6
+BEAD_RADIUS_MM = BEAD_DIAMETER_MM * 0.5
+BEAD_CENTER_TRACK_RADIUS_MM = TROUGH_INNER_RADIUS_MM - BEAD_RADIUS_MM
 MIN_FDM_CLEARANCE_MM = 0.35
 MIN_STRUCTURAL_WALL_MM = 2.40
 
@@ -66,37 +76,37 @@ def helix_angle_from_axis_degrees(pitch_mm=PITCH_MM, r_outer_mm=R_OUTER_MM):
     return math.degrees(helix_angle_from_axis_rad(pitch_mm, r_outer_mm))
 
 
-def critical_tilt_rad(pitch_mm=PITCH_MM, r_outer_mm=R_OUTER_MM):
-    """Return beta_crit = atan(pitch/(2*pi*r_outer))."""
+def critical_tilt_rad(pitch_mm=PITCH_MM, r_bead_mm=BEAD_CENTER_TRACK_RADIUS_MM):
+    """Return the radius-dependent critical tilt atan(2*pi*r_bead/pitch)."""
     _validate_positive(pitch_mm, 'pitch_mm')
-    _validate_positive(r_outer_mm, 'r_outer_mm')
-    return math.atan(pitch_mm / (TAU * r_outer_mm))
+    _validate_positive(r_bead_mm, 'r_bead_mm')
+    return math.atan((TAU * r_bead_mm) / pitch_mm)
 
 
-def critical_tilt_degrees(pitch_mm=PITCH_MM, r_outer_mm=R_OUTER_MM):
-    return math.degrees(critical_tilt_rad(pitch_mm, r_outer_mm))
+def critical_tilt_degrees(pitch_mm=PITCH_MM, r_bead_mm=BEAD_CENTER_TRACK_RADIUS_MM):
+    return math.degrees(critical_tilt_rad(pitch_mm, r_bead_mm))
 
 
-def critical_stall_angle_rad(pitch_mm=PITCH_MM, r_outer_mm=R_OUTER_MM):
+def critical_stall_angle_rad(pitch_mm=PITCH_MM, r_bead_mm=BEAD_CENTER_TRACK_RADIUS_MM):
     """Alias naming the same critical angle by its stall interpretation."""
-    return critical_tilt_rad(pitch_mm, r_outer_mm)
+    return critical_tilt_rad(pitch_mm, r_bead_mm)
 
 
-def critical_stall_angle_degrees(pitch_mm=PITCH_MM, r_outer_mm=R_OUTER_MM):
+def critical_stall_angle_degrees(pitch_mm=PITCH_MM, r_bead_mm=BEAD_CENTER_TRACK_RADIUS_MM):
     """Alias naming the same critical angle by its stall interpretation."""
-    return critical_tilt_degrees(pitch_mm, r_outer_mm)
+    return critical_tilt_degrees(pitch_mm, r_bead_mm)
 
 
-def trapping_margin(beta_deg, pitch_mm=PITCH_MM, r_outer_mm=R_OUTER_MM):
-    """Return pitch/(2*pi*r) - tan(beta); positive means trapped."""
+def trapping_margin(beta_deg, pitch_mm=PITCH_MM, r_bead_mm=BEAD_CENTER_TRACK_RADIUS_MM):
+    """Return 2*pi*r/pitch - tan(beta); positive means trapped."""
     _validate_beta(beta_deg)
     beta = math.radians(beta_deg)
-    return pitch_mm / (TAU * r_outer_mm) - math.tan(beta)
+    return (TAU * r_bead_mm) / pitch_mm - math.tan(beta)
 
 
-def positive_pocket_trapping(beta_deg, pitch_mm=PITCH_MM, r_outer_mm=R_OUTER_MM):
+def positive_pocket_trapping(beta_deg, pitch_mm=PITCH_MM, r_bead_mm=BEAD_CENTER_TRACK_RADIUS_MM):
     """True exactly when beta is below the critical helical stall angle."""
-    return trapping_margin(beta_deg, pitch_mm, r_outer_mm) > 0.0
+    return trapping_margin(beta_deg, pitch_mm, r_bead_mm) > 0.0
 
 
 def vertical_lift_per_revolution_mm(beta_deg, pitch_mm=PITCH_MM):
@@ -109,10 +119,10 @@ def vertical_lift_per_revolution_mm(beta_deg, pitch_mm=PITCH_MM):
 def effective_vertical_lift_per_revolution_mm(
     beta_deg,
     pitch_mm=PITCH_MM,
-    r_outer_mm=R_OUTER_MM,
+    r_bead_mm=BEAD_CENTER_TRACK_RADIUS_MM,
 ):
     """Ideal transported lift; zero at/above the pocket-spilling stall angle."""
-    if not positive_pocket_trapping(beta_deg, pitch_mm, r_outer_mm):
+    if not positive_pocket_trapping(beta_deg, pitch_mm, r_bead_mm):
         return 0.0
     return vertical_lift_per_revolution_mm(beta_deg, pitch_mm)
 
@@ -154,9 +164,10 @@ def lifted_volume_per_revolution_mm3(
     r_outer_mm=R_OUTER_MM,
     r_hub_mm=R_HUB_MM,
     flight_axial_thickness_mm=FLIGHT_AXIAL_THICKNESS_MM,
+    r_bead_mm=BEAD_CENTER_TRACK_RADIUS_MM,
 ):
     """Ideal pocket volume transported per revolution, zero after stall."""
-    if not positive_pocket_trapping(beta_deg, pitch_mm, r_outer_mm):
+    if not positive_pocket_trapping(beta_deg, pitch_mm, r_bead_mm):
         return 0.0
     return pocket_volume_per_turn_mm3(
         pitch_mm,
@@ -167,42 +178,43 @@ def lifted_volume_per_revolution_mm3(
     )
 
 
-def lifting_condition_proof(beta_deg, pitch_mm=PITCH_MM, r_outer_mm=R_OUTER_MM):
+def lifting_condition_proof(beta_deg, pitch_mm=PITCH_MM, r_bead_mm=BEAD_CENTER_TRACK_RADIUS_MM):
     """Return a deterministic, machine-checkable proof object for one tilt.
 
     The returned margins expose both equivalent forms of the lifting condition:
-    alpha + beta < 90 degrees and tan(beta) < pitch/(2*pi*r_outer).
+    beta < atan(2*pi*r_bead/pitch) and tan(beta) < 2*pi*r_bead/pitch.
     """
     _validate_beta(beta_deg)
-    alpha_deg = helix_angle_from_axis_degrees(pitch_mm, r_outer_mm)
-    critical_deg = critical_tilt_degrees(pitch_mm, r_outer_mm)
+    critical_deg = critical_tilt_degrees(pitch_mm, r_bead_mm)
+    alpha_outer_deg = helix_angle_from_axis_degrees(pitch_mm, R_OUTER_MM)
     beta = math.radians(beta_deg)
-    ratio = pitch_mm / (TAU * r_outer_mm)
-    angle_margin = 90.0 - alpha_deg - beta_deg
+    ratio = (TAU * r_bead_mm) / pitch_mm
+    angle_margin = critical_deg - beta_deg
     tangent_margin = ratio - math.tan(beta)
     trapped = tangent_margin > 0.0 and angle_margin > 0.0
+    geometric_lift = vertical_lift_per_revolution_mm(beta_deg, pitch_mm)
     return {
         'beta_deg': beta_deg,
-        'alpha_from_axis_deg': alpha_deg,
-        'alpha_plus_beta_deg': alpha_deg + beta_deg,
+        'bead_center_track_radius_mm': r_bead_mm,
+        'alpha_from_axis_at_outer_radius_deg': alpha_outer_deg,
         'critical_beta_deg': critical_deg,
+        'critical_minus_beta_deg': angle_margin,
         'angle_margin_deg': angle_margin,
         'tan_beta': math.tan(beta),
-        'pitch_over_outer_circumference': ratio,
+        'bead_track_circumference_over_pitch': ratio,
         'tangent_margin': tangent_margin,
         'positive_pocket_trapping': trapped,
-        'strict_condition_angle': 'alpha + beta < 90 deg',
-        'strict_condition_tangent': 'tan(beta) < pitch/(2*pi*r_outer)',
-        'geometric_vertical_lift_per_revolution_mm': vertical_lift_per_revolution_mm(beta_deg, pitch_mm),
-        'effective_vertical_lift_per_revolution_mm': (
-            vertical_lift_per_revolution_mm(beta_deg, pitch_mm) if trapped else 0.0
-        ),
+        'strict_condition_angle': 'beta < atan(2*pi*r_bead/pitch)',
+        'strict_condition_tangent': 'tan(beta) < 2*pi*r_bead/pitch',
+        'geometric_vertical_lift_per_revolution_mm': geometric_lift,
+        'effective_vertical_lift_per_revolution_mm': geometric_lift if trapped else 0.0,
     }
 
 
 def canonical_model_summary():
     """Return canonical exact-model constants and derived values."""
-    critical_deg = critical_tilt_degrees()
+    critical_bead_deg = critical_tilt_degrees()
+    critical_outer_deg = critical_tilt_degrees(r_bead_mm=R_OUTER_MM)
     alpha_deg = helix_angle_from_axis_degrees()
     return {
         'pitch_mm': PITCH_MM,
@@ -212,9 +224,14 @@ def canonical_model_summary():
         'turns': TURNS,
         'flight_length_mm': FLIGHT_LENGTH_MM,
         'alpha_from_axis_deg': alpha_deg,
-        'critical_beta_deg': critical_deg,
-        'alpha_plus_critical_beta_deg': alpha_deg + critical_deg,
-        'critical_tangent_ratio': PITCH_MM / (TAU * R_OUTER_MM),
+        'nominal_bead_diameter_mm': BEAD_DIAMETER_MM,
+        'nominal_bead_radius_mm': BEAD_RADIUS_MM,
+        'trough_inner_radius_mm': TROUGH_INNER_RADIUS_MM,
+        'bead_center_track_radius_mm': BEAD_CENTER_TRACK_RADIUS_MM,
+        'critical_beta_deg': critical_bead_deg,
+        'critical_beta_at_flight_tip_deg': critical_outer_deg,
+        'critical_tangent_ratio': (TAU * BEAD_CENTER_TRACK_RADIUS_MM) / PITCH_MM,
+        'critical_tangent_ratio_at_flight_tip': (TAU * R_OUTER_MM) / PITCH_MM,
         'half_trough_pocket_volume_per_turn_mm3': pocket_volume_per_turn_mm3(half_trough=True),
         'full_bore_pocket_volume_per_turn_mm3': pocket_volume_per_turn_mm3(half_trough=False),
         'min_fdm_clearance_mm': MIN_FDM_CLEARANCE_MM,
@@ -223,16 +240,31 @@ def canonical_model_summary():
 
 
 def audit_exact_identities():
-    """Validate the exact complementary-angle identities numerically."""
+    """Validate the exact radius-dependent critical-angle identities numerically."""
     summary = canonical_model_summary()
-    complement_error = abs(summary['alpha_plus_critical_beta_deg'] - 90.0)
     tangent_error = abs(
         math.tan(math.radians(summary['critical_beta_deg']))
         - summary['critical_tangent_ratio']
     )
-    if complement_error > EPSILON or tangent_error > 1.0e-10:
+    outer_tangent_error = abs(
+        math.tan(math.radians(summary['critical_beta_at_flight_tip_deg']))
+        - summary['critical_tangent_ratio_at_flight_tip']
+    )
+    track_radius_error = abs(
+        summary['bead_center_track_radius_mm']
+        - (summary['trough_inner_radius_mm'] - summary['nominal_bead_radius_mm'])
+    )
+    monotonic_error = summary['critical_beta_at_flight_tip_deg'] - summary['critical_beta_deg']
+    if (
+        tangent_error > 1.0e-10
+        or outer_tangent_error > 1.0e-10
+        or track_radius_error > EPSILON
+        or monotonic_error <= 0.0
+    ):
         raise AssertionError('critical helicoid identity audit failed')
     return {
-        'complement_error_deg': complement_error,
         'tangent_error': tangent_error,
+        'outer_tangent_error': outer_tangent_error,
+        'track_radius_error_mm': track_radius_error,
+        'flight_tip_minus_nominal_bead_critical_deg': monotonic_error,
     }

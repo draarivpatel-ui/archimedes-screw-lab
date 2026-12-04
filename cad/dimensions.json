@@ -76,23 +76,26 @@
           0.0,
           64.0
         ],
-        "z_height_mm": 109.99123882050395,
+        "z_height_mm": 138.11920087683927,
         "z_mm": [
           0.0,
-          109.99123882050395
+          138.11920087683927
         ]
       },
-      "bytes": 5084,
+      "bytes": 6884,
       "filename": "archimedes_tilt_stand.stl",
-      "sha256": "88eb5ff2201f84f9530b290d1bf252f641cf4232595a9466c51f5eac16c7db5c",
-      "shell_count": 3,
+      "sha256": "d2a2bd4600758c56037167fb2689eea91eb8dfc305fd385f7c3a887d38deb845",
+      "shell_count": 6,
       "shell_triangle_counts": [
-        60,
         28,
+        28,
+        28,
+        28,
+        12,
         12
       ],
-      "signed_volume_mm3": 200251.39161967003,
-      "triangles": 100
+      "signed_volume_mm3": 397233.75401054765,
+      "triangles": 136
     }
   ],
   "assembly": {
@@ -119,18 +122,23 @@
   },
   "canonical_math": {
     "alpha_from_axis_deg": 60.880343378877036,
-    "alpha_plus_critical_beta_deg": 90.00000000000001,
-    "critical_beta_deg": 29.119656621122974,
-    "critical_tangent_ratio": 0.5570423008216338,
+    "bead_center_track_radius_mm": 11.8,
+    "critical_beta_at_flight_tip_deg": 60.880343378877036,
+    "critical_beta_deg": 52.935825980681024,
+    "critical_tangent_ratio": 1.3239569040128416,
+    "critical_tangent_ratio_at_flight_tip": 1.7951958020513104,
     "flight_axial_thickness_mm": 5.0,
     "flight_length_mm": 112.0,
     "full_bore_pocket_volume_per_turn_mm3": 36169.941618942685,
     "half_trough_pocket_volume_per_turn_mm3": 18084.970809471342,
     "min_fdm_clearance_mm": 0.35,
     "min_structural_wall_mm": 2.4,
+    "nominal_bead_diameter_mm": 9.6,
+    "nominal_bead_radius_mm": 4.8,
     "pitch_mm": 56.0,
     "r_hub_mm": 5.5,
     "r_outer_mm": 16.0,
+    "trough_inner_radius_mm": 16.6,
     "turns": 2.0
   },
   "clearance_audit_360_poses": {
@@ -147,10 +155,10 @@
   },
   "exact_model_expressions": {
     "alpha_from_axis": "atan(2*pi*r_outer/pitch)",
-    "critical_beta": "atan(pitch/(2*pi*r_outer)) = 90 deg - alpha",
+    "critical_beta": "atan(2*pi*r_bead/pitch)",
     "geometric_vertical_lift_per_revolution": "pitch*sin(beta)",
     "half_trough_pocket_volume_per_turn": "0.5*pi*(r_outer^2-r_hub^2)*(pitch-t_eq)",
-    "positive_trapping": "alpha + beta < 90 deg  <=>  tan(beta) < pitch/(2*pi*r_outer)"
+    "positive_trapping": "beta < atan(2*pi*r_bead/pitch)  <=>  tan(beta) < 2*pi*r_bead/pitch"
   },
   "indexed_stand_notches": [
     {
@@ -166,21 +174,23 @@
       "z_mm": 67.09453805903425
     },
     {
-      "angle_deg": 30.0,
-      "label": "30 degree indexed high notch",
-      "x_mm": 125.11920087683927,
-      "z_mm": 87.0
+      "angle_deg": 45.0,
+      "label": "45 degree indexed high notch",
+      "x_mm": 105.095454429505,
+      "z_mm": 113.09545442950498
     },
     {
-      "angle_deg": 40.0,
-      "label": "40 degree indexed high notch",
-      "x_mm": 112.52159983299123,
-      "z_mm": 104.99123882050395
+      "angle_deg": 60.0,
+      "label": "60 degree indexed high notch",
+      "x_mm": 79.00000000000001,
+      "z_mm": 133.11920087683927
     }
   ],
   "math_identity_audit": {
-    "complement_error_deg": 1.4210854715202004e-14,
-    "tangent_error": 0.0
+    "flight_tip_minus_nominal_bead_critical_deg": 7.944517398196012,
+    "outer_tangent_error": 0.0,
+    "tangent_error": 0.0,
+    "track_radius_error_mm": 0.0
   },
   "meshing": {
     "arc_segments_per_half_turn": 96,
@@ -200,7 +210,53 @@
     "passes": true,
     "stand_base_thickness_mm": 4.0,
     "stand_groove_side_wall_mm": 2.8000000000000003,
-    "stand_indexed_notch_ligament_mm": 2.482069342185196,
+    "stand_minimum_notch_side_wall_mm": 2.6000000000000005,
+    "stand_notch_wall_rows": [
+      {
+        "angle_deg": 0.0,
+        "groove_width_mm": 6.8,
+        "label": "low fixed reference notch",
+        "left_wall_mm": 2.8000000000000003,
+        "minimum_side_wall_mm": 2.8000000000000003,
+        "post_width_mm": 12.4,
+        "right_wall_mm": 2.8000000000000003,
+        "side_wall_at_floor_mm": 2.8000000000000003,
+        "side_wall_at_top_mm": 2.8000000000000003
+      },
+      {
+        "angle_deg": 20.0,
+        "groove_width_mm": 7.185066634855472,
+        "label": "20 degree indexed high notch",
+        "left_wall_mm": 5.407466682572264,
+        "minimum_side_wall_mm": 5.407466682572264,
+        "post_width_mm": 18.0,
+        "right_wall_mm": 5.407466682572264,
+        "side_wall_at_floor_mm": 5.407466682572264,
+        "side_wall_at_top_mm": 5.407466682572264
+      },
+      {
+        "angle_deg": 45.0,
+        "groove_width_mm": 9.28528137423857,
+        "label": "45 degree indexed high notch",
+        "left_wall_mm": 4.357359312880715,
+        "minimum_side_wall_mm": 4.357359312880715,
+        "post_width_mm": 18.0,
+        "right_wall_mm": 4.357359312880715,
+        "side_wall_at_floor_mm": 4.357359312880715,
+        "side_wall_at_top_mm": 4.357359312880715
+      },
+      {
+        "angle_deg": 60.0,
+        "groove_width_mm": 12.799999999999999,
+        "label": "60 degree indexed high notch",
+        "left_wall_mm": 2.6000000000000005,
+        "minimum_side_wall_mm": 2.6000000000000005,
+        "post_width_mm": 18.0,
+        "right_wall_mm": 2.6000000000000005,
+        "side_wall_at_floor_mm": 2.6000000000000005,
+        "side_wall_at_top_mm": 2.6000000000000005
+      }
+    ],
     "trough_wall_mm": 3.2
   },
   "units": "mm"

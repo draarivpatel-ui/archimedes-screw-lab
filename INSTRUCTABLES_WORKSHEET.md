@@ -13,11 +13,11 @@ Contest target noted in the project brief: Instructables **Made with Math**, dea
 - I know the outer helix tangent has axial component ______ and circumferential component ______.
 - In this project the angle alpha is measured from ______.
 - The exact equation I can explain at a whiteboard is ______.
-- The critical tilt angle is `atan(pitch/(2*pi*r_outer))` because ______.
+- The critical tilt angle is `atan(2*pi*r_bead/pitch)` because ______.
 - The two equivalent trapping tests are ______ and ______.
-- At the canonical critical angle of about 29.12 degrees, the pocket is marginal because ______.
+- At the nominal-bead critical angle of about 52.94 degrees, the pocket is marginal because ______.
 - I know the 20 degree notch traps beads in the ideal model because ______.
-- I know the 30 and 40 degree notches spill beads in the ideal model because ______.
+- I know the 45 degree notch still transports beads and the 60 degree notch spills beads in the ideal model because ______.
 - The geometric lift per revolution is `pitch*sin(beta)`; in my own words that means ______.
 - Effective transported lift becomes zero at stall because ______.
 - The ideal pocket control volume formula is ______.
@@ -61,7 +61,7 @@ Caption prompt: This photo shows beads at the 20 degree notch because ______.
 
 [INSERT REAL PRINTED ARCHIMEDES SCREW PHOTO 4]
 
-Caption prompt: This photo shows beads spilling at the 30 or 40 degree notch because ______.
+Caption prompt: This photo shows beads spilling at the 60 degree notch because ______.
 
 ## Build notes to write in the student's voice
 
@@ -86,10 +86,10 @@ Caption prompt: This photo shows beads spilling at the 30 or 40 degree notch bec
 2. Write the helical point as `(r cos(theta), r sin(theta), pitch theta/(2 pi))`.
 3. Identify the axial component `pitch/(2 pi)` and circumferential component `r`.
 4. Define alpha from the screw axis and write `tan(alpha) = 2 pi r/pitch`.
-5. Derive `beta_crit = 90 degrees - alpha`.
-6. Rewrite that as `tan(beta_crit) = pitch/(2 pi r)`.
+5. Write the bead-centre track radius as trough inner radius minus bead radius.
+6. Derive `tan(beta_crit) = 2 pi r_bead/pitch` from the pocket-closure inequality.
 7. Explain why the inequality is strict: equality is marginal, not positive trapping.
-8. Write `pitch*sin(beta)` and calculate it at 20, 30, and 40 degrees.
+8. Write `pitch*sin(beta)` and calculate it at 20, 45, and 60 degrees.
 9. Explain why effective transported lift is set to zero at and above stall in the ideal model.
 10. Derive the half-trough pocket control volume and compare it with the measured bead volume only after real beads are measured.
 
