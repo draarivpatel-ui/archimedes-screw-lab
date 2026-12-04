@@ -537,7 +537,13 @@ class StudioStaticTests(unittest.TestCase):
 
     def test_no_external_resource_requests_or_cdns(self):
         self.assertIn('Content-Security-Policy', self.index)
-        combined = self.index + '\n' + self.app + '\n' + self.math_js + '\n' + self.css
+        social_meta = re.compile(
+            r'<meta (?:property|name)="(?:og|twitter):[^"]+" content="'
+            + re.escape('https://aariv.xyz/archimedes-screw-lab/')
+            + r'[^"]*">'
+        )
+        self.assertEqual(3, len(social_meta.findall(self.index)))
+        combined = social_meta.sub('', self.index) + '\n' + self.app + '\n' + self.math_js + '\n' + self.css
         urls = re.findall(r'https?://[^\s"\'<>]+', combined)
         urls = [url for url in urls if url != 'http://www.w3.org/2000/svg']
         self.assertEqual(urls, [])
