@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ArchimedesScrewLab — Helical Pitch-Angle &amp; Trapping-Pocket Lift</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="src/helical-math.js" defer></script>
+  <script src="src/app.js" defer></script>
+</head>
+<body>
+  <header class="hero">
+    <nav class="topline" aria-label="project status">
+      <span class="brand">ArchimedesScrewLab</span>
+      <span class="offline-pill">offline · zero dependencies · CAD-render-only</span>
+    </nav>
+    <div class="hero-grid">
+      <div>
+        <p class="eyebrow">Helical pitch-angle &amp; trapping-pocket lift CAD kit</p>
+        <h1>Watch a marble ride a trapped helical pocket — then spill past the critical tilt.</h1>
+        <p class="hero-copy">
+          An exact math studio and printable desktop Archimedes screw demonstrator.
+          The strict trapping test is <strong>tan(β) &lt; pitch / (2πr<sub>outer</sub>)</strong>,
+          equivalently <strong>α + β &lt; 90°</strong> when α is measured from the screw axis.
+        </p>
+      </div>
+      <aside class="certificate" aria-label="design certificate">
+        <span>canonical critical tilt</span>
+        <strong id="criticalBadge">—</strong>
+        <small>20° trapped · 30°/40° spilling in the canonical design</small>
+      </aside>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel studio-panel" aria-labelledby="studioTitle">
+      <div class="panel-heading">
+        <div>
+          <p class="section-kicker">interactive canvas studio</p>
+          <h2 id="studioTitle">Idealized bead transport visualization</h2>
+        </div>
+        <p class="panel-note">The bead motion is a rigid-pocket idealization, not a claim about printed friction or fluid/granular dynamics.</p>
+      </div>
+
+      <div class="scene-frame">
+        <canvas id="sceneCanvas" width="1120" height="620" aria-label="Animated inclined Archimedes screw lifting beads"></canvas>
+        <div id="trapBanner" class="trap-banner trapped">TRAPPED POCKETS</div>
+      </div>
+
+      <div class="readout-grid" aria-label="live mathematical readouts">
+        <div class="readout"><span>tilt β</span><strong id="betaReadout">20.0°</strong></div>
+        <div class="readout"><span>critical β<sub>crit</sub></span><strong id="criticalReadout">—</strong></div>
+        <div class="readout"><span>tan margin</span><strong id="marginReadout">—</strong></div>
+        <div class="readout"><span>geometric lift/rev</span><strong id="liftReadout">—</strong></div>
+        <div class="readout"><span>effective lift/rev</span><strong id="effectiveLiftReadout">—</strong></div>
+        <div class="readout"><span>pocket volume/turn</span><strong id="volumeReadout">—</strong></div>
+        <div class="readout"><span>beads lifted</span><strong id="liftedReadout">0</strong></div>
+        <div class="readout"><span>beads spilled</span><strong id="spilledReadout">0</strong></div>
+      </div>
+
+      <div class="controls" aria-label="simulation controls">
+        <label class="slider-block" for="betaSlider">
+          <span>inclination β <output id="betaOutput" for="betaSlider">20.0°</output></span>
+          <input id="betaSlider" type="range" min="0" max="60" step="0.1" value="20">
+        </label>
+        <div class="preset-row" aria-label="indexed stand presets">
+          <button type="button" class="preset active" data-beta="20">20° notch</button>
+          <button type="button" class="preset" data-beta="30">30° notch</button>
+          <button type="button" class="preset" data-beta="40">40° notch</button>
+        </div>
+        <label class="slider-block compact" for="speedSlider">
+          <span>crank speed <output id="speedOutput" for="speedSlider">0.24 rev/s</output></span>
+          <input id="speedSlider" type="range" min="0.08" max="0.65" step="0.01" value="0.24">
+        </label>
+        <div class="button-row">
+          <button type="button" id="playPauseButton">Pause</button>
+          <button type="button" id="resetButton">Reset beads</button>
+          <button type="button" id="demoButton" class="accent">Start 30 s Judge Demo</button>
+          <button type="button" id="cancelDemoButton" class="danger hidden">Cancel demo</button>
+          <button type="button" id="exportSvgButton" class="secondary">Export SVG</button>
+        </div>
+      </div>
+
+      <div class="demo-meter" aria-hidden="true"><span id="demoProgress"></span></div>
+      <p id="demoStatus" class="status-line" aria-live="polite">Ready. No network, server, account, or external asset is used.</p>
+    </section>
+
+    <section class="panel plot-panel" aria-labelledby="plotTitle">
+      <div class="panel-heading">
+        <div>
+          <p class="section-kicker">exact lift curves</p>
+          <h2 id="plotTitle">Lift volume and elevation versus inclination</h2>
+        </div>
+        <button type="button" id="plotExportButton" class="secondary">Export SVG</button>
+      </div>
+      <canvas id="plotCanvas" width="1120" height="520" aria-label="Plot of lift volume and vertical lift versus beta"></canvas>
+      <div class="legend" aria-label="plot legend">
+        <span><i class="swatch volume"></i>effective trapped volume per revolution (mL)</span>
+        <span><i class="swatch lift"></i>geometric pitch·sin(β) lift (mm)</span>
+        <span><i class="swatch critical"></i>critical stall angle</span>
+      </div>
+    </section>
+
+    <section class="math-grid" aria-label="exact mathematics">
+      <article class="math-card">
+        <h3>Angle complement</h3>
+        <p><code>tan(α) = 2πr/pitch</code> because α is measured from the screw axis. Therefore <code>βcrit = 90° − α</code>.</p>
+      </article>
+      <article class="math-card">
+        <h3>Trapping inequality</h3>
+        <p><code>tan(β) &lt; pitch/(2πr)</code>. At equality the ideal pocket is marginal; above it the bead spills downhill.</p>
+      </article>
+      <article class="math-card">
+        <h3>Lift per revolution</h3>
+        <p>A constrained point gains <code>pitch·sin(β)</code> vertically per revolution. Effective transported lift is zero at and beyond stall.</p>
+      </article>
+      <article class="math-card">
+        <h3>Pocket control volume</h3>
+        <p><code>V = ½π(r<sub>outer</sub>²−r<sub>hub</sub>²)(pitch−t<sub>eq</sub>)</code> for one complete turn in the open half-round trough.</p>
+      </article>
+    </section>
+  </main>
+
+  <footer>
+    <p>ArchimedesScrewLab is a CAD-render-only planning artifact. It does not claim a physical print, measured performance, contest registration, or submission.</p>
+  </footer>
+  <noscript>This offline studio requires JavaScript for the canvas animation, but the CAD and Python verification suite do not require JavaScript.</noscript>
+</body>
+</html>

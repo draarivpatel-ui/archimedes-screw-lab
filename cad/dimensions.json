@@ -1,0 +1,207 @@
+{
+  "artifacts": [
+    {
+      "bounding_box": {
+        "x_mm": [
+          -17.5,
+          17.5
+        ],
+        "xy_size_mm": [
+          35.0,
+          35.0
+        ],
+        "y_mm": [
+          -17.5,
+          17.5
+        ],
+        "z_height_mm": 160.0,
+        "z_mm": [
+          0.0,
+          160.0
+        ]
+      },
+      "bytes": 6163284,
+      "filename": "archimedes_screw_auger.stl",
+      "sha256": "a0dc0e6bdd043f747937e6fd7e94341e63dd3bca1ff4f001efb0f27828179529",
+      "shell_count": 1,
+      "shell_triangle_counts": [
+        123264
+      ],
+      "signed_volume_mm3": 33184.149490855365,
+      "triangles": 123264
+    },
+    {
+      "bounding_box": {
+        "x_mm": [
+          0.0,
+          132.0
+        ],
+        "xy_size_mm": [
+          132.0,
+          46.0
+        ],
+        "y_mm": [
+          -23.0,
+          23.0
+        ],
+        "z_height_mm": 29.0,
+        "z_mm": [
+          0.0,
+          29.0
+        ]
+      },
+      "bytes": 61284,
+      "filename": "archimedes_inspection_trough.stl",
+      "sha256": "47acc668e00267eb7e83400a5493600ee52c5ea517e231411e06731795f76e93",
+      "shell_count": 3,
+      "shell_triangle_counts": [
+        408,
+        408,
+        408
+      ],
+      "signed_volume_mm3": 63738.67170884698,
+      "triangles": 1224
+    },
+    {
+      "bounding_box": {
+        "x_mm": [
+          0.0,
+          150.0
+        ],
+        "xy_size_mm": [
+          150.0,
+          64.0
+        ],
+        "y_mm": [
+          0.0,
+          64.0
+        ],
+        "z_height_mm": 109.99123882050395,
+        "z_mm": [
+          0.0,
+          109.99123882050395
+        ]
+      },
+      "bytes": 5084,
+      "filename": "archimedes_tilt_stand.stl",
+      "sha256": "88eb5ff2201f84f9530b290d1bf252f641cf4232595a9466c51f5eac16c7db5c",
+      "shell_count": 3,
+      "shell_triangle_counts": [
+        60,
+        28,
+        12
+      ],
+      "signed_volume_mm3": 200251.39161967003,
+      "triangles": 100
+    }
+  ],
+  "assembly": {
+    "bearing_thickness_mm": 6.0,
+    "flight_interval_in_screw_coordinates_mm": [
+      16.0,
+      128.0
+    ],
+    "journal_intervals_in_screw_coordinates_mm": [
+      [
+        4.0,
+        10.0
+      ],
+      [
+        130.0,
+        136.0
+      ]
+    ],
+    "open_journal_saddle_radius_mm": 6.0,
+    "screw_assembly_offset_mm": 4.0,
+    "screw_coordinate_relation": "screw_z_mm = trough_x_mm + screw_assembly_offset_mm while coaxial and untilted",
+    "trough_inner_radius_mm": 16.6,
+    "trough_length_mm": 132.0
+  },
+  "canonical_math": {
+    "alpha_from_axis_deg": 60.880343378877036,
+    "alpha_plus_critical_beta_deg": 90.00000000000001,
+    "critical_beta_deg": 29.119656621122974,
+    "critical_tangent_ratio": 0.5570423008216338,
+    "flight_axial_thickness_mm": 5.0,
+    "flight_length_mm": 112.0,
+    "full_bore_pocket_volume_per_turn_mm3": 36169.941618942685,
+    "half_trough_pocket_volume_per_turn_mm3": 18084.970809471342,
+    "min_fdm_clearance_mm": 0.35,
+    "min_structural_wall_mm": 2.4,
+    "pitch_mm": 56.0,
+    "r_hub_mm": 5.5,
+    "r_outer_mm": 16.0,
+    "turns": 2.0
+  },
+  "clearance_audit_360_poses": {
+    "axial_flight_end_clearance_mm": 2.0,
+    "axial_flight_start_clearance_mm": 6.0,
+    "minimum_clearance_mm": 0.5,
+    "pose_results_sha256": "c505ab9595fdad2f2a5c50d535dec48caf0a044b85d18645188dbf5106624e05",
+    "poses_checked": 360,
+    "poses_with_collision": 0,
+    "radial_flight_to_trough_clearance_mm": 0.6000000000000014,
+    "radial_shaft_to_journal_clearance_mm": 0.5,
+    "required_fdm_clearance_mm": 0.35,
+    "zero_collision": true
+  },
+  "exact_model_expressions": {
+    "alpha_from_axis": "atan(2*pi*r_outer/pitch)",
+    "critical_beta": "atan(pitch/(2*pi*r_outer)) = 90 deg - alpha",
+    "geometric_vertical_lift_per_revolution": "pitch*sin(beta)",
+    "half_trough_pocket_volume_per_turn": "0.5*pi*(r_outer^2-r_hub^2)*(pitch-t_eq)",
+    "positive_trapping": "alpha + beta < 90 deg  <=>  tan(beta) < pitch/(2*pi*r_outer)"
+  },
+  "indexed_stand_notches": [
+    {
+      "angle_deg": 0.0,
+      "label": "low fixed reference notch",
+      "x_mm": 16.0,
+      "z_mm": 24.0
+    },
+    {
+      "angle_deg": 20.0,
+      "label": "20 degree indexed high notch",
+      "x_mm": 134.40127021902447,
+      "z_mm": 67.09453805903425
+    },
+    {
+      "angle_deg": 30.0,
+      "label": "30 degree indexed high notch",
+      "x_mm": 125.11920087683927,
+      "z_mm": 87.0
+    },
+    {
+      "angle_deg": 40.0,
+      "label": "40 degree indexed high notch",
+      "x_mm": 112.52159983299123,
+      "z_mm": 104.99123882050395
+    }
+  ],
+  "math_identity_audit": {
+    "complement_error_deg": 1.4210854715202004e-14,
+    "tangent_error": 0.0
+  },
+  "meshing": {
+    "arc_segments_per_half_turn": 96,
+    "bearing_polygon_radius_mm": 6.000803280071379,
+    "overlapping_shell_note": "Trough and stand STLs contain separately closed overlapping shells that slicers union; the screw STL is one continuous shell.",
+    "screw_theta_segments": 192,
+    "screw_z_step_mm": 0.5,
+    "trough_polygon_radius_mm": 16.602222408197484
+  },
+  "schema": "archimedes-screw-lab.dimensions.v1",
+  "status": "CAD-render-only; no physical print, assembly, measurement, or contest submission is claimed",
+  "structural_audit": {
+    "bearing_bottom_wall_mm": 13.8,
+    "helical_flight_nominal_normal_thickness_mm": 2.6257747906444955,
+    "knob_underside_minimum_angle_to_horizontal_deg": 49.398705354995535,
+    "minimum_required_wall_mm": 2.4,
+    "passes": true,
+    "stand_base_thickness_mm": 4.0,
+    "stand_groove_side_wall_mm": 2.8000000000000003,
+    "stand_indexed_notch_ligament_mm": 2.482069342185196,
+    "trough_wall_mm": 3.2
+  },
+  "units": "mm"
+}
