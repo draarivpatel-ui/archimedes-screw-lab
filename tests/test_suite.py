@@ -186,6 +186,34 @@ def mesh_bbox(mesh):
     return (min(xs), max(xs), min(ys), max(ys), min(zs), max(zs))
 
 
+def downward_overhang_metrics(mesh, z_threshold_mm=0.25):
+    over45_area = 0.0
+    over45_count = 0
+    maximum_angle = 0.0
+    downward_count = 0
+    for triangle in mesh['triangles']:
+        normal, area = normal_and_area(triangle['vertices'])
+        if area <= 0.0 or normal[2] >= 0.0:
+            continue
+        vertices = triangle['vertices']
+        centroid_z = sum(vertex[2] for vertex in vertices) / 3.0
+        if centroid_z <= z_threshold_mm:
+            continue
+        downward_count += 1
+        horizontal = math.sqrt(normal[0] * normal[0] + normal[1] * normal[1])
+        angle = math.degrees(math.atan2(-normal[2], horizontal))
+        maximum_angle = max(maximum_angle, angle)
+        if angle > 45.0:
+            over45_area += area
+            over45_count += 1
+    return {
+        'over45_area_mm2': over45_area,
+        'over45_triangle_count': over45_count,
+        'max_downward_angle_deg': maximum_angle,
+        'downward_triangle_count_above_bed': downward_count,
+    }
+
+
 def sha256_file(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -345,10 +373,26 @@ class BinarySTLTests(unittest.TestCase):
                 self.assertGreaterEqual(zmin, 0.0)
                 self.assertGreater(zmax, zmin)
 
+    def test_printable_downward_overhang_area_is_zero(self):
+        for name, mesh in self.meshes.items():
+            with self.subTest(name=name):
+                overhang = downward_overhang_metrics(mesh)
+                self.assertLessEqual(overhang['over45_area_mm2'], 1.0e-9)
+                self.assertEqual(overhang['over45_triangle_count'], 0)
+                self.assertLess(overhang['max_downward_angle_deg'], 44.0)
+
+    def test_manifest_records_zero_printable_overhang_area(self):
+        rows = {row['filename']: row for row in self.manifest['artifacts']}
+        for name in ARTIFACT_NAMES:
+            with self.subTest(name=name):
+                self.assertLessEqual(rows[name]['over45_area_mm2'], 1.0e-9)
+                self.assertEqual(rows[name]['over45_triangle_count'], 0)
+                self.assertLess(rows[name]['max_downward_angle_deg'], 44.0)
+
     def test_expected_shell_topology_counts(self):
         self.assertEqual(len(mesh_shell_indices(self.meshes['archimedes_screw_auger.stl'])), 1)
         self.assertEqual(len(mesh_shell_indices(self.meshes['archimedes_inspection_trough.stl'])), 3)
-        self.assertEqual(len(mesh_shell_indices(self.meshes['archimedes_tilt_stand.stl'])), 6)
+        self.assertEqual(len(mesh_shell_indices(self.meshes['archimedes_tilt_stand.stl'])), 1)
 
     def test_manifest_artifact_metrics_match_files(self):
         rows = {row['filename']: row for row in self.manifest['artifacts']}
@@ -364,9 +408,9 @@ class BinarySTLTests(unittest.TestCase):
 
     def test_canonical_stl_hashes_are_deterministic(self):
         expected = {
-            'archimedes_screw_auger.stl': 'a0dc0e6bdd043f747937e6fd7e94341e63dd3bca1ff4f001efb0f27828179529',
+            'archimedes_screw_auger.stl': '32241a093a56b260ae52970f8e6a3a9d1772e86932ac27e3b11e9aca59b3963a',
             'archimedes_inspection_trough.stl': '47acc668e00267eb7e83400a5493600ee52c5ea517e231411e06731795f76e93',
-            'archimedes_tilt_stand.stl': 'd2a2bd4600758c56037167fb2689eea91eb8dfc305fd385f7c3a887d38deb845',
+            'archimedes_tilt_stand.stl': 'dbf7cf10f2613957b4967cfc4b3168d6c95506cd008616f0c699549785909527',
         }
         for name, digest in expected.items():
             with self.subTest(name=name):
@@ -411,7 +455,10 @@ class GeometryClearanceTests(unittest.TestCase):
         self.assertGreaterEqual(audit['stand_base_thickness_mm'], 2.4)
         self.assertGreaterEqual(audit['stand_groove_side_wall_mm'], 2.4)
         self.assertGreaterEqual(audit['stand_minimum_notch_side_wall_mm'], 2.4)
-        self.assertGreaterEqual(audit['knob_underside_minimum_angle_to_horizontal_deg'], 45.0)
+        self.assertGreaterEqual(audit['knob_underside_minimum_angle_to_horizontal_deg'], 47.0)
+        self.assertLessEqual(audit['knob_underside_max_downward_normal_angle_deg'], 43.0)
+        self.assertEqual(audit['helical_underside_fillet_width_deg'], 126.0)
+        self.assertEqual(audit['helical_leading_taper_interval_mm'], [10.5, 34.5])
         self.assertAlmostEqual(audit['stand_minimum_notch_side_wall_mm'], 2.6, places=9)
         for row in audit['stand_notch_wall_rows']:
             self.assertGreaterEqual(row['side_wall_at_floor_mm'], 2.4, row['label'])
@@ -489,7 +536,7 @@ class GeometryClearanceTests(unittest.TestCase):
     def test_independent_360_pose_clearance_audit(self):
         radial = gen.TROUGH_INNER_RADIUS_MM - gen.SCREW_OUTER_RADIUS_MM
         journal = gen.BEARING_SADDLE_RADIUS_MM - gen.SHAFT_RADIUS_MM
-        axial_start = gen.FLIGHT_START_MM - (gen.BEARING_THICKNESS_MM + gen.SCREW_ASSEMBLY_OFFSET_MM)
+        axial_start = gen.FLIGHT_FULL_START_MM - (gen.BEARING_THICKNESS_MM + gen.SCREW_ASSEMBLY_OFFSET_MM)
         axial_end = ((gen.TROUGH_LENGTH_MM - gen.BEARING_THICKNESS_MM) + gen.SCREW_ASSEMBLY_OFFSET_MM) - gen.FLIGHT_END_MM
         for pose in range(360):
             with self.subTest(pose=pose):
@@ -576,9 +623,19 @@ class StudioStaticTests(unittest.TestCase):
         for source in re.findall(r'<script[^>]+src="([^"]+)"', self.index):
             self.assertFalse(re.match(r'^[a-z]+:', source), source)
             self.assertTrue((ROOT / source).is_file(), source)
-        for href in re.findall(r'<link[^>]+href="([^"]+)"', self.index):
+        for tag in re.findall(r'<link\b[^>]*>', self.index):
+            href_match = re.search(r'href="([^"]+)"', tag)
+            if not href_match:
+                continue
+            href = href_match.group(1)
+            if 'rel="canonical"' in tag:
+                self.assertEqual(href, 'https://aariv.xyz/archimedes-screw-lab/')
+                continue
             self.assertFalse(re.match(r'^[a-z]+:', href), href)
             self.assertTrue((ROOT / href).is_file(), href)
+
+    def test_exact_canonical_link_is_present(self):
+        self.assertIn('<link rel="canonical" href="https://aariv.xyz/archimedes-screw-lab/" />', self.index)
 
     def test_no_external_resource_requests_or_cdns(self):
         self.assertIn('Content-Security-Policy', self.index)
@@ -590,7 +647,10 @@ class StudioStaticTests(unittest.TestCase):
         self.assertEqual(3, len(social_meta.findall(self.index)))
         combined = social_meta.sub('', self.index) + '\n' + self.app + '\n' + self.math_js + '\n' + self.css
         urls = re.findall(r'https?://[^\s"\'<>]+', combined)
-        urls = [url for url in urls if url != 'http://www.w3.org/2000/svg']
+        urls = [
+            url for url in urls
+            if url not in ('http://www.w3.org/2000/svg', 'https://aariv.xyz/archimedes-screw-lab/')
+        ]
         self.assertEqual(urls, [])
         for forbidden in ('cdn.', 'fetch(', 'XMLHttpRequest', 'navigator.sendBeacon', 'import(', 'url(http'):
             self.assertNotIn(forbidden, combined)
@@ -731,6 +791,9 @@ window.addEventListener('load', function () {
         self.assertIn('module stand_reference()', self.scad)
         self.assertIn('beta_crit_deg = atan(2 * PI * r_bead / pitch)', self.scad)
         self.assertIn('stand_angles = [20, 45, 60]', self.scad)
+        self.assertIn('flight_taper_start = 10.5', self.scad)
+        self.assertIn('flight_full_start = 34.5', self.scad)
+        self.assertIn('underside_fillet_width_deg = 126.0', self.scad)
         self.assertNotRegex(self.scad, r'(?m)^\s*(use|include)\s*<')
         self.assertNotIn('http://', self.scad)
         self.assertNotIn('https://', self.scad)
@@ -756,6 +819,11 @@ class DocumentationHonestyTests(unittest.TestCase):
         self.assertIn('CAD-render-only', self.worksheet)
         self.assertIn('does not claim', self.readme.lower())
         self.assertIn('not a finished contest essay', self.worksheet)
+
+    def test_mit_license_names_aariv_patel_copyright(self):
+        license_text = (ROOT / 'LICENSE').read_text(encoding='utf-8')
+        self.assertTrue(license_text.startswith('MIT License\n'))
+        self.assertIn('Copyright (c) 2026 Aariv Patel', license_text)
 
     def test_no_fabricated_physical_print_claims(self):
         combined = (self.readme + '\n' + self.worksheet).lower()

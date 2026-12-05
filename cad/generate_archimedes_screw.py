@@ -37,6 +37,10 @@ FLIGHT_START_MM = 16.0
 FLIGHT_LENGTH_MM = hm.FLIGHT_LENGTH_MM
 FLIGHT_END_MM = FLIGHT_START_MM + FLIGHT_LENGTH_MM  # 128 mm
 FLIGHT_END_BLEND_MM = 2.0
+FLIGHT_TAPER_START_MM = 10.5
+FLIGHT_FULL_START_MM = 34.5
+FLIGHT_UNDERSIDE_WIDTH_DEG = 126.0
+FLIGHT_UNDERSIDE_WIDTH_RAD = math.radians(FLIGHT_UNDERSIDE_WIDTH_DEG)
 SCREW_TOTAL_HEIGHT_MM = 160.0
 SHAFT_RADIUS_MM = SCREW_HUB_RADIUS_MM
 
@@ -65,6 +69,11 @@ BEARING_RADIAL_CLEARANCE_MM = BEARING_SADDLE_RADIUS_MM - SHAFT_RADIUS_MM
 SCREW_TROUGH_RADIAL_CLEARANCE_MM = TROUGH_INNER_RADIUS_MM - SCREW_OUTER_RADIUS_MM
 SCREW_ASSEMBLY_OFFSET_MM = 4.0  # screw coordinate s = trough x + this offset
 ARC_SEGMENTS_PER_HALF_TURN = 96
+
+if FLIGHT_TAPER_START_MM < SCREW_ASSEMBLY_OFFSET_MM + BEARING_THICKNESS_MM + hm.MIN_FDM_CLEARANCE_MM - EPS:
+    raise ValueError('the helical leading taper must stay clear of the front journal')
+if FLIGHT_FULL_START_MM <= FLIGHT_TAPER_START_MM:
+    raise ValueError('the helical leading taper must end after it starts')
 
 # Indexed tilt stand.  The notch floor positions are exact rigid-body centers:
 # x = x0 + span*cos(beta), z = z0 + span*sin(beta), where span is the distance
@@ -411,6 +420,63 @@ def box_mesh(xmin, xmax, ymin, ymax, zmin, zmax, label):
         add_triangle(triangles, v[ia], v[ib], v[ic])
     return orient_positive(triangles, label)[0]
 
+
+def merge_axis_coordinates(values, tolerance=1.0e-9):
+    merged = []
+    for value in sorted(float(component) for component in values):
+        if not merged or abs(value - merged[-1]) > tolerance:
+            merged.append(value)
+    return merged
+
+
+def rectilinear_union_mesh(x_values, y_values, z_values, contains, label):
+    """Build the exact exterior of a union of axis-aligned rectilinear solids."""
+    xs = merge_axis_coordinates(x_values)
+    ys = merge_axis_coordinates(y_values)
+    zs = merge_axis_coordinates(z_values)
+    if len(xs) < 2 or len(ys) < 2 or len(zs) < 2:
+        raise ValueError(label + ' needs at least two planes on every axis')
+
+    solid_cells = set()
+    for ix in range(len(xs) - 1):
+        x_center = (xs[ix] + xs[ix + 1]) * 0.5
+        for iy in range(len(ys) - 1):
+            y_center = (ys[iy] + ys[iy + 1]) * 0.5
+            for iz in range(len(zs) - 1):
+                z_center = (zs[iz] + zs[iz + 1]) * 0.5
+                if contains(x_center, y_center, z_center):
+                    solid_cells.add((ix, iy, iz))
+    if not solid_cells:
+        raise ValueError(label + ' contains no solid cells')
+
+    triangles = []
+
+    def emit_quad(points):
+        add_triangle(triangles, points[0], points[1], points[2])
+        add_triangle(triangles, points[0], points[2], points[3])
+
+    for ix, iy, iz in sorted(solid_cells):
+        x0 = xs[ix]
+        x1 = xs[ix + 1]
+        y0 = ys[iy]
+        y1 = ys[iy + 1]
+        z0 = zs[iz]
+        z1 = zs[iz + 1]
+        if (ix - 1, iy, iz) not in solid_cells:
+            emit_quad([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)])
+        if (ix + 1, iy, iz) not in solid_cells:
+            emit_quad([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)])
+        if (ix, iy - 1, iz) not in solid_cells:
+            emit_quad([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)])
+        if (ix, iy + 1, iz) not in solid_cells:
+            emit_quad([(x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0)])
+        if (ix, iy, iz - 1) not in solid_cells:
+            emit_quad([(x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0)])
+        if (ix, iy, iz + 1) not in solid_cells:
+            emit_quad([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)])
+
+    return orient_positive(triangles, label)[0]
+
 # ---------------------------------------------------------------------------
 # Screw radial helicoid mesh
 # ---------------------------------------------------------------------------
@@ -425,11 +491,11 @@ def smoothstep01(value):
     return x * x * (3.0 - 2.0 * x)
 
 
-def z_window(z, start, end, blend):
-    if z <= start or z >= end:
+def blade_axial_envelope(z):
+    if z <= FLIGHT_TAPER_START_MM or z >= FLIGHT_END_MM:
         return 0.0
-    rise = smoothstep01((z - start) / blend)
-    fall = smoothstep01((end - z) / blend)
+    rise = clamp01((z - FLIGHT_TAPER_START_MM) / (FLIGHT_FULL_START_MM - FLIGHT_TAPER_START_MM))
+    fall = smoothstep01((FLIGHT_END_MM - z) / FLIGHT_END_BLEND_MM)
     return min(rise, fall)
 
 
@@ -448,13 +514,20 @@ def wrap_pi(angle):
 
 
 def angular_helical_profile(delta, half_width, edge_width):
-    a = abs(delta)
-    if a >= half_width:
-        return 0.0
     plateau = max(0.0, half_width - edge_width)
-    if a <= plateau:
+    if delta < 0.0:
+        a = -delta
+        if a >= half_width:
+            return 0.0
+        if a <= plateau:
+            return 1.0
+        return smoothstep01((half_width - a) / edge_width)
+    if delta <= plateau:
         return 1.0
-    return smoothstep01((half_width - a) / edge_width)
+    fillet_end = plateau + FLIGHT_UNDERSIDE_WIDTH_RAD
+    if delta >= fillet_end:
+        return 0.0
+    return 1.0 - (delta - plateau) / FLIGHT_UNDERSIDE_WIDTH_RAD
 
 
 def screw_boundary_radius(theta, z):
@@ -462,14 +535,9 @@ def screw_boundary_radius(theta, z):
     radius = SHAFT_RADIUS_MM
 
     # Helical blade.  Its nominal angular full-width corresponds exactly to the
-    # axial pitch thickness t: delta_theta = 2*pi*t/pitch.  A narrow smooth edge
-    # avoids zero-area radial walls while retaining a broad full-thickness crest.
-    z_envelope = z_window(
-        z,
-        FLIGHT_START_MM,
-        FLIGHT_END_MM,
-        FLIGHT_END_BLEND_MM,
-    )
+    # axial pitch thickness t: delta_theta = 2*pi*t/pitch.  The positive-delta
+    # flank is a long trapezoidal underside fillet; the opposite flank stays narrow.
+    z_envelope = blade_axial_envelope(z)
     if z_envelope > 0.0:
         phase = TAU * (z - FLIGHT_START_MM) / PITCH_MM
         half_width = math.pi * FLIGHT_AXIAL_THICKNESS_MM / PITCH_MM
@@ -696,28 +764,9 @@ def indexed_notch_positions():
 
 
 def generate_stand_mesh():
-    meshes = [
-        box_mesh(
-            0.0,
-            STAND_BASE_LENGTH_MM,
-            0.0,
-            STAND_BASE_WIDTH_MM,
-            0.0,
-            STAND_BASE_THICKNESS_MM,
-            'tilt stand baseplate',
-        )
-    ]
     y0 = (STAND_BASE_WIDTH_MM - STAND_POST_DEPTH_MM) * 0.5
     y1 = y0 + STAND_POST_DEPTH_MM
     positions = indexed_notch_positions()
-    low_position = positions[0]
-    meshes.append(extrude_xz_profile(
-        notch_post_profile(low_position['x_mm'], low_position['z_mm']),
-        y0,
-        y1,
-        low_position['label'],
-    ))
-
     high_positions = high_notch_positions()
     brace_x0, brace_x1 = high_brace_x_bounds()
     if brace_x0 < 0.0 or brace_x1 > STAND_BASE_LENGTH_MM:
@@ -725,15 +774,6 @@ def generate_stand_mesh():
     lowest_high_notch = min(row['z_mm'] for row in high_positions)
     if STAND_HIGH_BRACE_TOP_Z_MM >= lowest_high_notch:
         raise AssertionError('indexed high-post brace intrudes into a notch volume')
-    meshes.append(box_mesh(
-        brace_x0,
-        brace_x1,
-        y0,
-        y1,
-        STAND_HIGH_BRACE_BOTTOM_Z_MM,
-        STAND_HIGH_BRACE_TOP_Z_MM,
-        'low brace joining indexed high-notch posts',
-    ))
 
     sorted_high = sorted(high_positions, key=lambda row: row['x_mm'])
     for left, right in zip(sorted_high, sorted_high[1:]):
@@ -741,23 +781,61 @@ def generate_stand_mesh():
         if clear_gap <= 0.0:
             raise AssertionError('indexed high-notch posts overlap one another')
 
-    for row in high_positions:
-        angle = row['angle_deg']
-        meshes.append(extrude_xz_profile(
-            notch_post_profile(
-                row['x_mm'],
-                row['z_mm'],
-                post_width=STAND_HIGH_POST_WIDTH_MM,
-                groove_width=stand_groove_width_for_angle(angle),
-            ),
-            y0,
-            y1,
-            row['label'],
-        ))
-    combined = []
-    for mesh in meshes:
-        combined.extend(mesh)
-    return combined, positions
+    post_specs = []
+    for row in positions:
+        is_low_reference = row['angle_deg'] == 0.0
+        post_width = STAND_POST_WIDTH_MM if is_low_reference else STAND_HIGH_POST_WIDTH_MM
+        groove_width = stand_groove_width_for_angle(row['angle_deg'])
+        half_width = post_width * 0.5
+        half_groove = groove_width * 0.5
+        post_specs.append({
+            'x_center': row['x_mm'],
+            'floor_z': row['z_mm'],
+            'top_z': row['z_mm'] + STAND_GROOVE_DEPTH_MM,
+            'x0': row['x_mm'] - half_width,
+            'x1': row['x_mm'] + half_width,
+            'groove_x0': row['x_mm'] - half_groove,
+            'groove_x1': row['x_mm'] + half_groove,
+        })
+
+    def contains(x, y, z):
+        if 0.0 <= x <= STAND_BASE_LENGTH_MM and 0.0 <= y <= STAND_BASE_WIDTH_MM and 0.0 <= z <= STAND_BASE_THICKNESS_MM:
+            return True
+        if brace_x0 <= x <= brace_x1 and y0 <= y <= y1 and STAND_HIGH_BRACE_BOTTOM_Z_MM <= z <= STAND_HIGH_BRACE_TOP_Z_MM:
+            return True
+        if not (y0 <= y <= y1):
+            return False
+        for post in post_specs:
+            if not (post['x0'] <= x <= post['x1'] and STAND_POST_BOTTOM_Z_MM <= z <= post['top_z']):
+                continue
+            in_notch = (
+                post['groove_x0'] <= x <= post['groove_x1']
+                and post['floor_z'] <= z <= post['top_z']
+            )
+            if not in_notch:
+                return True
+        return False
+
+    x_values = [0.0, STAND_BASE_LENGTH_MM, brace_x0, brace_x1]
+    z_values = [
+        0.0,
+        STAND_BASE_THICKNESS_MM,
+        STAND_POST_BOTTOM_Z_MM,
+        STAND_HIGH_BRACE_BOTTOM_Z_MM,
+        STAND_HIGH_BRACE_TOP_Z_MM,
+    ]
+    for post in post_specs:
+        x_values.extend((post['x0'], post['groove_x0'], post['groove_x1'], post['x1']))
+        z_values.extend((post['floor_z'], post['top_z']))
+    y_values = [0.0, STAND_BASE_WIDTH_MM, y0, y1]
+
+    return rectilinear_union_mesh(
+        x_values,
+        y_values,
+        z_values,
+        contains,
+        'indexed tilt stand union',
+    ), positions
 
 # ---------------------------------------------------------------------------
 # STL output, clearance audit, and manifest
@@ -784,6 +862,44 @@ def write_binary_stl(path, triangles, header_text):
     return count
 
 
+def downward_overhang_metrics(triangles, z_threshold_mm=0.25):
+    over45_area = 0.0
+    over45_count = 0
+    downward_count = 0
+    maximum_angle = 0.0
+    maximum_angle_z = 0.0
+    for a, b, c in triangles:
+        raw = cross3(sub3(b, a), sub3(c, a))
+        length = math.sqrt(raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2])
+        if length <= EPS:
+            continue
+        nx = raw[0] / length
+        ny = raw[1] / length
+        nz = raw[2] / length
+        if nz >= 0.0:
+            continue
+        centroid_z = (a[2] + b[2] + c[2]) / 3.0
+        if centroid_z <= z_threshold_mm:
+            continue
+        downward_count += 1
+        horizontal = math.sqrt(nx * nx + ny * ny)
+        angle = math.degrees(math.atan2(-nz, horizontal))
+        if angle > maximum_angle:
+            maximum_angle = angle
+            maximum_angle_z = centroid_z
+        if angle > 45.0:
+            over45_area += length * 0.5
+            over45_count += 1
+    return {
+        'z_threshold_mm': z_threshold_mm,
+        'downward_triangle_count_above_bed': downward_count,
+        'max_downward_angle_deg': maximum_angle,
+        'max_downward_angle_centroid_z_mm': maximum_angle_z,
+        'over45_area_mm2': over45_area,
+        'over45_triangle_count': over45_count,
+    }
+
+
 def mesh_metrics(path, triangles):
     validate_closed_directed_mesh(triangles, path.stem)
     bbox = bounding_box(triangles)
@@ -791,7 +907,12 @@ def mesh_metrics(path, triangles):
         raise AssertionError(path.name + ' exceeds the 180 x 180 mm print-bed envelope')
     if bbox['z_mm'][0] < -1.0e-9:
         raise AssertionError(path.name + ' extends below the print bed')
-    return {
+    overhang = downward_overhang_metrics(triangles)
+    if overhang['over45_area_mm2'] > 1.0e-9:
+        raise AssertionError(path.name + ' has printable downward area steeper than 45 degrees')
+    if overhang['max_downward_angle_deg'] >= 44.0:
+        raise AssertionError(path.name + ' exceeds the 44 degree downward-normal design ceiling')
+    metrics = {
         'filename': path.name,
         'triangles': len(triangles),
         'bytes': path.stat().st_size,
@@ -801,6 +922,8 @@ def mesh_metrics(path, triangles):
         'shell_triangle_counts': vertex_connected_shells(triangles),
         'bounding_box': bbox,
     }
+    metrics.update(overhang)
+    return metrics
 
 
 def screw_trough_clearance_audit(poses=360):
@@ -813,7 +936,7 @@ def screw_trough_clearance_audit(poses=360):
     """
     if poses != 360:
         raise ValueError('the canonical audit is defined for exactly 360 one-degree poses')
-    flight_margin_start = FLIGHT_START_MM - (BEARING_THICKNESS_MM + SCREW_ASSEMBLY_OFFSET_MM)
+    flight_margin_start = FLIGHT_FULL_START_MM - (BEARING_THICKNESS_MM + SCREW_ASSEMBLY_OFFSET_MM)
     inner_end_screw_coordinate = (TROUGH_LENGTH_MM - BEARING_THICKNESS_MM) + SCREW_ASSEMBLY_OFFSET_MM
     flight_margin_end = inner_end_screw_coordinate - FLIGHT_END_MM
     radial_margin = TROUGH_INNER_RADIUS_MM - SCREW_OUTER_RADIUS_MM
@@ -843,6 +966,11 @@ def screw_trough_clearance_audit(poses=360):
         'radial_shaft_to_journal_clearance_mm': journal_margin,
         'axial_flight_start_clearance_mm': flight_margin_start,
         'axial_flight_end_clearance_mm': flight_margin_end,
+        'helical_taper_start_mm': FLIGHT_TAPER_START_MM,
+        'helical_taper_journal_gap_mm': FLIGHT_TAPER_START_MM - (BEARING_THICKNESS_MM + SCREW_ASSEMBLY_OFFSET_MM),
+        'full_radius_flight_start_mm': FLIGHT_FULL_START_MM,
+        'helical_phase_origin_mm': FLIGHT_START_MM,
+        'underside_fillet_width_deg': FLIGHT_UNDERSIDE_WIDTH_DEG,
         'required_fdm_clearance_mm': hm.MIN_FDM_CLEARANCE_MM,
         'pose_results_sha256': hashlib.sha256(
             json.dumps(pose_rows, sort_keys=True, separators=(',', ':')).encode('utf-8')
@@ -861,6 +989,7 @@ def structural_audit():
     )
     knob_radial_rise = (KNOB_BASE_RADIUS_MM + KNOB_SCALLOP_AMPLITUDE_MM) - SHAFT_RADIUS_MM
     knob_cone_angle = math.degrees(math.atan((KNOB_FULL_START_MM - KNOB_BLEND_START_MM) / knob_radial_rise))
+    knob_downward_normal_angle = 90.0 - knob_cone_angle
     stand_groove_side_wall = (STAND_POST_WIDTH_MM - STAND_GROOVE_WIDTH_MM) * 0.5
     notch_wall_rows = stand_notch_wall_audit()
     minimum_notch_wall = min(row['minimum_side_wall_mm'] for row in notch_wall_rows)
@@ -874,6 +1003,9 @@ def structural_audit():
         'stand_minimum_notch_side_wall_mm': minimum_notch_wall,
         'stand_notch_wall_rows': notch_wall_rows,
         'knob_underside_minimum_angle_to_horizontal_deg': knob_cone_angle,
+        'knob_underside_max_downward_normal_angle_deg': knob_downward_normal_angle,
+        'helical_underside_fillet_width_deg': FLIGHT_UNDERSIDE_WIDTH_DEG,
+        'helical_leading_taper_interval_mm': [FLIGHT_TAPER_START_MM, FLIGHT_FULL_START_MM],
     }
     results['passes'] = (
         helicoid_normal_thickness >= hm.MIN_STRUCTURAL_WALL_MM
@@ -882,7 +1014,8 @@ def structural_audit():
         and STAND_BASE_THICKNESS_MM >= hm.MIN_STRUCTURAL_WALL_MM
         and stand_groove_side_wall >= hm.MIN_STRUCTURAL_WALL_MM
         and minimum_notch_wall >= hm.MIN_STRUCTURAL_WALL_MM
-        and knob_cone_angle >= 45.0
+        and knob_cone_angle >= 47.0
+        and knob_downward_normal_angle <= 43.0
     )
     if not results['passes']:
         raise AssertionError('structural wall audit failed: ' + json.dumps(results, sort_keys=True))
@@ -912,7 +1045,9 @@ def write_manifest(metrics, clearance, structural, positions, trough_info):
             'screw_assembly_offset_mm': SCREW_ASSEMBLY_OFFSET_MM,
             'trough_length_mm': TROUGH_LENGTH_MM,
             'bearing_thickness_mm': BEARING_THICKNESS_MM,
-            'flight_interval_in_screw_coordinates_mm': [FLIGHT_START_MM, FLIGHT_END_MM],
+            'flight_taper_interval_in_screw_coordinates_mm': [FLIGHT_TAPER_START_MM, FLIGHT_END_MM],
+            'full_radius_flight_interval_in_screw_coordinates_mm': [FLIGHT_FULL_START_MM, FLIGHT_END_MM],
+            'helical_phase_origin_mm': FLIGHT_START_MM,
             'journal_intervals_in_screw_coordinates_mm': [
                 [SCREW_ASSEMBLY_OFFSET_MM, SCREW_ASSEMBLY_OFFSET_MM + BEARING_THICKNESS_MM],
                 [
@@ -930,7 +1065,7 @@ def write_manifest(metrics, clearance, structural, positions, trough_info):
             'arc_segments_per_half_turn': ARC_SEGMENTS_PER_HALF_TURN,
             'trough_polygon_radius_mm': trough_info['trough_polygon_radius_mm'],
             'bearing_polygon_radius_mm': trough_info['bearing_polygon_radius_mm'],
-            'overlapping_shell_note': 'Trough and stand STLs contain separately closed overlapping shells that slicers union; the screw STL is one continuous shell.',
+            'overlapping_shell_note': 'The trough STL contains separately closed overlapping shells that slicers union; the screw and stand STLs are continuous union shells.',
         },
         'artifacts': metrics,
     }

@@ -15,6 +15,9 @@ turns = 2.0;
 flight_start = 16.0;
 flight_length = pitch * turns;
 flight_end = flight_start + flight_length;
+flight_taper_start = 10.5;
+flight_full_start = 34.5;
+underside_fillet_width_deg = 126.0;
 screw_height = 160.0;
 knob_blend_start = 136.0;
 knob_full_start = 150.0;
@@ -69,19 +72,23 @@ z_step = screw_height / z_steps;
 
 function clamp01(x) = min(1, max(0, x));
 function smoothstep01(x) = let(xx=clamp01(x)) xx*xx*(3-2*xx);
-function z_window(z, start, finish, blend) =
-    (z <= start || z >= finish) ? 0 :
-    min(smoothstep01((z-start)/blend), smoothstep01((finish-z)/blend));
+function blade_axial_envelope(z) =
+    (z <= flight_taper_start || z >= flight_end) ? 0 :
+    min(clamp01((z-flight_taper_start)/(flight_full_start-flight_taper_start)), smoothstep01((flight_end-z)/2.0));
 function z_ramp_plateau(z, start, full_start) =
     z <= start ? 0 : z >= full_start ? 1 : clamp01((z-start)/(full_start-start));
 function wrap180(d) = d - 360*floor((d+180)/360);
 function angular_profile(delta, half_width, edge_width) =
-    abs(delta) >= half_width ? 0 :
-    abs(delta) <= half_width-edge_width ? 1 :
-    smoothstep01((half_width-abs(delta))/edge_width);
+    delta < 0 ?
+        (-delta >= half_width ? 0 :
+         -delta <= half_width-edge_width ? 1 :
+         smoothstep01((half_width+delta)/edge_width)) :
+    delta <= half_width-edge_width ? 1 :
+    delta >= half_width-edge_width + underside_fillet_width_deg ? 0 :
+    1 - (delta-(half_width-edge_width))/underside_fillet_width_deg;
 
 function screw_radius(theta, z) =
-    let(zenv=z_window(z, flight_start, flight_end, 2.0),
+    let(zenv=blade_axial_envelope(z),
         phase=360*(z-flight_start)/pitch,
         half_width=180*flight_t/pitch,
         edge_width=half_width*0.24,

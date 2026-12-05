@@ -21,14 +21,20 @@
         ]
       },
       "bytes": 6163284,
+      "downward_triangle_count_above_bed": 43734,
       "filename": "archimedes_screw_auger.stl",
-      "sha256": "a0dc0e6bdd043f747937e6fd7e94341e63dd3bca1ff4f001efb0f27828179529",
+      "max_downward_angle_centroid_z_mm": 34.166666666666664,
+      "max_downward_angle_deg": 42.78553370842352,
+      "over45_area_mm2": 0.0,
+      "over45_triangle_count": 0,
+      "sha256": "32241a093a56b260ae52970f8e6a3a9d1772e86932ac27e3b11e9aca59b3963a",
       "shell_count": 1,
       "shell_triangle_counts": [
         123264
       ],
-      "signed_volume_mm3": 33184.149490855365,
-      "triangles": 123264
+      "signed_volume_mm3": 43172.025385375426,
+      "triangles": 123264,
+      "z_threshold_mm": 0.25
     },
     {
       "bounding_box": {
@@ -51,7 +57,12 @@
         ]
       },
       "bytes": 61284,
+      "downward_triangle_count_above_bed": 0,
       "filename": "archimedes_inspection_trough.stl",
+      "max_downward_angle_centroid_z_mm": 0.0,
+      "max_downward_angle_deg": 0.0,
+      "over45_area_mm2": 0.0,
+      "over45_triangle_count": 0,
       "sha256": "47acc668e00267eb7e83400a5493600ee52c5ea517e231411e06731795f76e93",
       "shell_count": 3,
       "shell_triangle_counts": [
@@ -60,7 +71,8 @@
         408
       ],
       "signed_volume_mm3": 63738.67170884698,
-      "triangles": 1224
+      "triangles": 1224,
+      "z_threshold_mm": 0.25
     },
     {
       "bounding_box": {
@@ -82,28 +94,34 @@
           138.11920087683927
         ]
       },
-      "bytes": 6884,
+      "bytes": 39884,
+      "downward_triangle_count_above_bed": 0,
       "filename": "archimedes_tilt_stand.stl",
-      "sha256": "d2a2bd4600758c56037167fb2689eea91eb8dfc305fd385f7c3a887d38deb845",
-      "shell_count": 6,
+      "max_downward_angle_centroid_z_mm": 0.0,
+      "max_downward_angle_deg": 0.0,
+      "over45_area_mm2": 0.0,
+      "over45_triangle_count": 0,
+      "sha256": "dbf7cf10f2613957b4967cfc4b3168d6c95506cd008616f0c699549785909527",
+      "shell_count": 1,
       "shell_triangle_counts": [
-        28,
-        28,
-        28,
-        28,
-        12,
-        12
+        796
       ],
-      "signed_volume_mm3": 397233.75401054765,
-      "triangles": 136
+      "signed_volume_mm3": 348281.7032017865,
+      "triangles": 796,
+      "z_threshold_mm": 0.25
     }
   ],
   "assembly": {
     "bearing_thickness_mm": 6.0,
-    "flight_interval_in_screw_coordinates_mm": [
-      16.0,
+    "flight_taper_interval_in_screw_coordinates_mm": [
+      10.5,
       128.0
     ],
+    "full_radius_flight_interval_in_screw_coordinates_mm": [
+      34.5,
+      128.0
+    ],
+    "helical_phase_origin_mm": 16.0,
     "journal_intervals_in_screw_coordinates_mm": [
       [
         4.0,
@@ -143,7 +161,11 @@
   },
   "clearance_audit_360_poses": {
     "axial_flight_end_clearance_mm": 2.0,
-    "axial_flight_start_clearance_mm": 6.0,
+    "axial_flight_start_clearance_mm": 24.5,
+    "full_radius_flight_start_mm": 34.5,
+    "helical_phase_origin_mm": 16.0,
+    "helical_taper_journal_gap_mm": 0.5,
+    "helical_taper_start_mm": 10.5,
     "minimum_clearance_mm": 0.5,
     "pose_results_sha256": "c505ab9595fdad2f2a5c50d535dec48caf0a044b85d18645188dbf5106624e05",
     "poses_checked": 360,
@@ -151,6 +173,7 @@
     "radial_flight_to_trough_clearance_mm": 0.6000000000000014,
     "radial_shaft_to_journal_clearance_mm": 0.5,
     "required_fdm_clearance_mm": 0.35,
+    "underside_fillet_width_deg": 126.0,
     "zero_collision": true
   },
   "exact_model_expressions": {
@@ -195,7 +218,7 @@
   "meshing": {
     "arc_segments_per_half_turn": 96,
     "bearing_polygon_radius_mm": 6.000803280071379,
-    "overlapping_shell_note": "Trough and stand STLs contain separately closed overlapping shells that slicers union; the screw STL is one continuous shell.",
+    "overlapping_shell_note": "The trough STL contains separately closed overlapping shells that slicers union; the screw and stand STLs are continuous union shells.",
     "screw_theta_segments": 192,
     "screw_z_step_mm": 0.5,
     "trough_polygon_radius_mm": 16.602222408197484
@@ -205,6 +228,12 @@
   "structural_audit": {
     "bearing_bottom_wall_mm": 13.8,
     "helical_flight_nominal_normal_thickness_mm": 2.6257747906444955,
+    "helical_leading_taper_interval_mm": [
+      10.5,
+      34.5
+    ],
+    "helical_underside_fillet_width_deg": 126.0,
+    "knob_underside_max_downward_normal_angle_deg": 40.601294645004465,
     "knob_underside_minimum_angle_to_horizontal_deg": 49.398705354995535,
     "minimum_required_wall_mm": 2.4,
     "passes": true,
